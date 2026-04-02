@@ -1,0 +1,33 @@
+# IDE
+.idea/
+.vscode/
+
+# Temporary/old files
+.old/
+*.bak
+
+# Git worktrees (project-specific work)
+.worktrees/
+
+# Project data and logs (generated during work)
+01_projects/*/03_data/
+01_projects/*/04_logs/
+
+# Node.js
+node_modules/
+dist/
+build/
+.turbo/
+.next/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Git
+*.orig
