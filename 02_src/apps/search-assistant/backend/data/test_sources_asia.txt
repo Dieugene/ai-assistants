@@ -1,0 +1,38 @@
+# Биржи и регуляторы Азии (25 URL для тестирования батчинга)
+# 3 батча по 10+10+5
+
+# Индия
+sebi.gov.in
+nseindia.com
+bseindia.com
+rbi.org.in
+
+# Гонконг / Китай
+sfc.hk
+hkex.com.hk
+csrc.gov.cn
+sse.com.cn
+szse.cn
+
+# Сингапур / АСЕАН
+mas.gov.sg
+sgx.com
+set.or.th
+bursamalaysia.com
+
+# Япония / Корея
+jpx.co.jp
+fsa.go.jp
+krx.co.kr
+fsc.go.kr
+
+# ОАЭ / Ближний Восток
+dfsa.ae
+adgm.com
+difc.ae
+sca.gov.ae
+
+# Казахстан
+kase.kz
+aifc.kz
+afsa.kz

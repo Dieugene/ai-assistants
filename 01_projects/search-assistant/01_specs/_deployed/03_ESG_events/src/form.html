@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Поиск мероприятий по устойчивому развитию</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 20px;
+      background-color: #f5f5f5;
+    }
+    
+    .container {
+      background: white;
+      padding: 30px;
+      border-radius: 10px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+    
+    h1 {
+      color: #1a73e8;
+      text-align: center;
+      margin-bottom: 10px;
+      font-size: 24px;
+    }
+    
+    .subtitle {
+      text-align: center;
+      color: #666;
+      font-size: 14px;
+      margin-bottom: 30px;
+      line-height: 1.6;
+    }
+    
+    .form-group {
+      margin-bottom: 25px;
+    }
+    
+    label {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: #333;
+    }
+    
+    .info-box {
+      background: #e8f4fd;
+      border-left: 4px solid #1a73e8;
+      padding: 15px;
+      margin-bottom: 25px;
+      border-radius: 4px;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    
+    .info-box strong {
+      color: #1a73e8;
+    }
+    
+    select {
+      padding: 10px;
+      border: 1px solid #ddd;
+      border-radius: 5px;
+      font-size: 14px;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    
+    .date-inputs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 15px;
+    }
+    
+    input[type="date"] {
+      padding: 10px;
+      border: 1px solid #ddd;
+      border-radius: 5px;
+      font-size: 14px;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    
+    .quick-dates {
+      margin-top: 10px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    
+    .quick-date-btn {
+      padding: 5px 10px;
+      background: #e8f0fe;
+      border: 1px solid #1a73e8;
+      border-radius: 15px;
+      color: #1a73e8;
+      cursor: pointer;
+      font-size: 12px;
+      transition: all 0.2s;
+    }
+    
+    .quick-date-btn:hover {
+      background: #1a73e8;
+      color: white;
+    }
+    
+    .action-buttons {
+      display: flex;
+      gap: 15px;
+      justify-content: center;
+      margin-top: 30px;
+    }
+    
+    button {
+      padding: 12px 30px;
+      border: none;
+      border-radius: 5px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    
+    .btn-primary {
+      background: #1a73e8;
+      color: white;
+    }
+    
+    .btn-primary:hover:not(:disabled) {
+      background: #1557b0;
+    }
+    
+    .btn-primary:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+    }
+    
+    .btn-secondary {
+      background: #f8f9fa;
+      color: #333;
+      border: 1px solid #ddd;
+    }
+    
+    .btn-secondary:hover {
+      background: #e9ecef;
+    }
+    
+    .status-message {
+      margin-top: 20px;
+      padding: 15px;
+      border-radius: 5px;
+      text-align: center;
+      font-weight: 500;
+    }
+    
+    .status-success {
+      background: #d4edda;
+      color: #155724;
+      border: 1px solid #c3e6cb;
+    }
+    
+    .status-error {
+      background: #f8d7da;
+      color: #721c24;
+      border: 1px solid #f5c6cb;
+    }
+    
+    .status-info {
+      background: #d1ecf1;
+      color: #0c5460;
+      border: 1px solid #bee5eb;
+    }
+    
+    .loading {
+      display: none;
+      text-align: center;
+      margin-top: 20px;
+    }
+    
+    .spinner {
+      border: 3px solid #f3f3f3;
+      border-top: 3px solid #1a73e8;
+      border-radius: 50%;
+      width: 30px;
+      height: 30px;
+      animation: spin 1s linear infinite;
+      margin: 0 auto 10px;
+    }
+    
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    
+    .hint {
+      margin-top: 8px;
+      font-size: 12px;
+      color: #666;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🌍 Поиск мероприятий по устойчивому развитию</h1>
+    <div class="subtitle">
+      Автоматический поиск конференций и форумов от ведущих международных регуляторов<br>
+      и центральных банков в дружественных юрисдикциях
+    </div>
+    
+    <div class="info-box">
+      <strong>Охват поиска:</strong> ICMA, ISSB, GRI, TCFD, SASB, UN PRI, центральные банки и регуляторы 
+      Бразилии, Индии, Китая, Армении, Казахстана, ОАЭ<br>
+      <strong>Географический фокус:</strong> Приоритет дружественным странам (исключены США и ЕС)<br>
+      <strong>Темы:</strong> sustainable finance, ESG-ratings, carbon markets, green bonds, sustainability reporting
+    </div>
+    
+    <form id="searchForm">
+      <div class="form-group">
+        <label>Процессор (качество и скорость поиска):</label>
+        <select id="processorSelect" required>
+          <option value="base">Base — Простой поиск (15-100 сек)</option>
+          <option value="core">Core — Стандартный поиск (1-5 мин)</option>
+          <option value="core2x">Core2x — Улучшенный поиск (2-5 мин)</option>
+          <option value="pro">Pro — Исследовательский (3-9 мин)</option>
+          <option value="ultra" selected>Ultra — Глубокий поиск (5-25 мин) ⭐ Рекомендуется</option>
+          <option value="ultra2x">Ultra2x — Продвинутый с 2x вычислений (до 30 мин)</option>
+          <option value="ultra4x">Ultra4x — Продвинутый с 4x вычислений (до 30 мин)</option>
+        </select>
+        <div class="hint">
+          💡 Рекомендуется Ultra для оптимального баланса качества и скорости
+        </div>
+      </div>
+      
+      <div class="form-group">
+        <label>Период поиска мероприятий:</label>
+        <div class="date-inputs">
+          <div>
+            <label style="font-size: 14px; color: #666;">Дата начала:</label>
+            <input type="date" id="startDate" required>
+          </div>
+          <div>
+            <label style="font-size: 14px; color: #666;">Дата окончания:</label>
+            <input type="date" id="endDate" required>
+          </div>
+        </div>
+        <div class="quick-dates">
+          <span class="quick-date-btn" onclick="setQuarterRange(1)">Следующий квартал</span>
+          <span class="quick-date-btn" onclick="setQuarterRange(2)">Следующие 2 квартала</span>
+          <span class="quick-date-btn" onclick="setMonthRange(3)">Следующие 3 месяца</span>
+          <span class="quick-date-btn" onclick="setMonthRange(6)">Следующие 6 месяцев</span>
+        </div>
+      </div>
+      
+      <div class="action-buttons">
+        <button type="button" class="btn-secondary" onclick="resetForm()">Сбросить</button>
+        <button type="button" class="btn-primary" id="searchBtn" onclick="startSearch()">
+          🚀 Запустить поиск
+        </button>
+      </div>
+    </form>
+    
+    <div class="loading" id="loading">
+      <div class="spinner"></div>
+      <div>Поиск выполняется...</div>
+    </div>
+    
+    <div id="statusMessage"></div>
+  </div>
+
+  <script>
+    // Загрузка данных при открытии формы
+    window.onload = function() {
+      setDefaultDates();
+      checkActiveSearch();
+    };
+    
+    function setDefaultDates() {
+      const today = new Date();
+      const nextQuarter = new Date(today);
+      nextQuarter.setMonth(today.getMonth() + 3);
+      
+      document.getElementById('startDate').value = today.toISOString().split('T')[0];
+      document.getElementById('endDate').value = nextQuarter.toISOString().split('T')[0];
+    }
+    
+    function setQuarterRange(quarters) {
+      const today = new Date();
+      const endDate = new Date(today);
+      endDate.setMonth(today.getMonth() + (quarters * 3));
+      
+      document.getElementById('startDate').value = today.toISOString().split('T')[0];
+      document.getElementById('endDate').value = endDate.toISOString().split('T')[0];
+    }
+    
+    function setMonthRange(months) {
+      const today = new Date();
+      const endDate = new Date(today);
+      endDate.setMonth(today.getMonth() + months);
+      
+      document.getElementById('startDate').value = today.toISOString().split('T')[0];
+      document.getElementById('endDate').value = endDate.toISOString().split('T')[0];
+    }
+    
+    function checkActiveSearch() {
+      google.script.run
+        .withSuccessHandler(handleActiveSearchCheck)
+        .withFailureHandler(showError)
+        .checkActiveSearch();
+    }
+    
+    function handleActiveSearchCheck(result) {
+      if (result.hasActive) {
+        disableForm();
+        showMessage(`Поиск уже выполняется! Запущен пользователем ${result.user}`, 'info');
+      }
+    }
+    
+    function startSearch() {
+      const startDate = document.getElementById('startDate').value;
+      const endDate = document.getElementById('endDate').value;
+      const processor = document.getElementById('processorSelect').value;
+      
+      if (!startDate || !endDate) {
+        showMessage('Укажите период поиска', 'error');
+        return;
+      }
+      
+      if (new Date(startDate) > new Date(endDate)) {
+        showMessage('Дата начала не может быть позже даты окончания', 'error');
+        return;
+      }
+      
+      // Блокируем форму и показываем загрузку
+      disableForm();
+      showLoading(true);
+      
+      const searchData = {
+        startDate: startDate,
+        endDate: endDate,
+        processor: processor
+      };
+      
+      google.script.run
+        .withSuccessHandler(handleSearchSuccess)
+        .withFailureHandler(handleSearchError)
+        .startSearch(searchData);
+    }
+    
+    function handleSearchSuccess(result) {
+      showLoading(false);
+      
+      // Создаем сообщение с кнопкой для перехода к результатам
+      const messageHtml = `
+        <div style="text-align: center;">
+          <div style="margin-bottom: 15px;">${result.message}</div>
+          <a href="${result.resultSheetUrl}" target="_blank" 
+             style="display: inline-block; padding: 10px 20px; background: #1a73e8; color: white; 
+                    text-decoration: none; border-radius: 5px; font-weight: 600;">
+            📊 Открыть результаты
+          </a>
+          <div style="margin-top: 10px; font-size: 12px; color: #666;">
+            Лист: ${result.resultSheet}
+          </div>
+        </div>
+      `;
+      
+      showMessage(messageHtml, 'success');
+    }
+    
+    function handleSearchError(error) {
+      showLoading(false);
+      enableForm();
+      showMessage('Ошибка: ' + error.message, 'error');
+    }
+    
+    function disableForm() {
+      document.getElementById('searchBtn').disabled = true;
+      document.getElementById('searchBtn').textContent = 'Поиск выполняется...';
+      
+      const inputs = document.querySelectorAll('input, select, button:not(#searchBtn)');
+      inputs.forEach(input => input.disabled = true);
+    }
+    
+    function enableForm() {
+      document.getElementById('searchBtn').disabled = false;
+      document.getElementById('searchBtn').textContent = '🚀 Запустить поиск';
+      
+      const inputs = document.querySelectorAll('input, select, button');
+      inputs.forEach(input => input.disabled = false);
+    }
+    
+    function showLoading(show) {
+      document.getElementById('loading').style.display = show ? 'block' : 'none';
+    }
+    
+    function showMessage(message, type) {
+      const messageDiv = document.getElementById('statusMessage');
+      messageDiv.innerHTML = message;
+      messageDiv.className = `status-message status-${type}`;
+    }
+    
+    function showError(error) {
+      showMessage('Ошибка: ' + error.message, 'error');
+    }
+    
+    function resetForm() {
+      document.getElementById('searchForm').reset();
+      setDefaultDates();
+      document.getElementById('statusMessage').innerHTML = '';
+    }
+  </script>
+</body>
+</html>

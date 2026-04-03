@@ -1,0 +1,6 @@
+# Малый набор (5 URL — один батч, без разбиения)
+iosco.org
+icmagroup.org
+world-exchanges.org
+bis.org
+fsb.org
