@@ -1,0 +1,29 @@
+import type { ChatMessage, Domain } from '@/types/domain';
+import { GlobalAssistantPanel } from './GlobalAssistantPanel';
+import { GroupPanel } from './GroupPanel';
+import { ProjectPanel } from './ProjectPanel';
+import { InfopoleSketch } from './InfopoleSketch';
+import { CommunicationsSketch } from './CommunicationsSketch';
+
+interface Props {
+  domain: Domain;
+  focused: boolean;
+  messages: ChatMessage[];
+  streaming: boolean;
+  onSend: (text: string) => void;
+}
+
+export function PanelFor({ domain, focused, messages, streaming, onSend }: Props) {
+  switch (domain.kind) {
+    case 'global':
+      return <GlobalAssistantPanel domain={domain} focused={focused} messages={messages} streaming={streaming} onSend={onSend} />;
+    case 'group':
+      return <GroupPanel domain={domain} focused={focused} messages={messages} streaming={streaming} onSend={onSend} />;
+    case 'project':
+      return <ProjectPanel domain={domain} focused={focused} messages={messages} streaming={streaming} onSend={onSend} />;
+    case 'sketch':
+      return domain.id === 'infopole' ? <InfopoleSketch domain={domain} /> : <CommunicationsSketch domain={domain} />;
+    default:
+      return null;
+  }
+}
