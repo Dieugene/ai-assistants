@@ -1,0 +1,315 @@
+/* ============================================================
+   Cowork — Design Tokens
+   Colors, type, spacing, radii, shadows, motion.
+   Import this once at the top of any HTML file:
+     <link rel="stylesheet" href="colors_and_type.css">
+   ============================================================ */
+
+/* -------------------- Font faces -------------------- */
+/* Fraunces — display serif (substitute for Canela / Tiempos / Signifier) */
+@font-face {
+  font-family: 'Fraunces';
+  font-style: normal; font-weight: 400; font-display: swap;
+  src: url('fonts/Fraunces-400-latin.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Fraunces';
+  font-style: normal; font-weight: 500; font-display: swap;
+  src: url('fonts/Fraunces-500-latin.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Fraunces';
+  font-style: normal; font-weight: 600; font-display: swap;
+  src: url('fonts/Fraunces-600-latin.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Fraunces';
+  font-style: normal; font-weight: 700; font-display: swap;
+  src: url('fonts/Fraunces-700-latin.woff2') format('woff2');
+}
+
+/* Inter Tight — humanist-ish sans (substitute for Söhne / Geist Sans) */
+@font-face {
+  font-family: 'Inter Tight';
+  font-style: normal; font-weight: 400; font-display: swap;
+  src: url('fonts/InterTight-400-latin.woff2') format('woff2');
+  unicode-range: U+0000-024F, U+2000-206F, U+2100-214F, U+2200-22FF;
+}
+@font-face {
+  font-family: 'Inter Tight';
+  font-style: normal; font-weight: 400; font-display: swap;
+  src: url('fonts/InterTight-400-cyrillic.woff2') format('woff2');
+  unicode-range: U+0400-04FF;
+}
+@font-face {
+  font-family: 'Inter Tight';
+  font-style: normal; font-weight: 500; font-display: swap;
+  src: url('fonts/InterTight-500-latin.woff2') format('woff2');
+  unicode-range: U+0000-024F, U+2000-206F, U+2100-214F, U+2200-22FF;
+}
+@font-face {
+  font-family: 'Inter Tight';
+  font-style: normal; font-weight: 500; font-display: swap;
+  src: url('fonts/InterTight-500-cyrillic.woff2') format('woff2');
+  unicode-range: U+0400-04FF;
+}
+@font-face {
+  font-family: 'Inter Tight';
+  font-style: normal; font-weight: 600; font-display: swap;
+  src: url('fonts/InterTight-600-latin.woff2') format('woff2');
+  unicode-range: U+0000-024F, U+2000-206F, U+2100-214F, U+2200-22FF;
+}
+@font-face {
+  font-family: 'Inter Tight';
+  font-style: normal; font-weight: 600; font-display: swap;
+  src: url('fonts/InterTight-600-cyrillic.woff2') format('woff2');
+  unicode-range: U+0400-04FF;
+}
+@font-face {
+  font-family: 'Inter Tight';
+  font-style: normal; font-weight: 700; font-display: swap;
+  src: url('fonts/InterTight-700-latin.woff2') format('woff2');
+  unicode-range: U+0000-024F, U+2000-206F, U+2100-214F, U+2200-22FF;
+}
+@font-face {
+  font-family: 'Inter Tight';
+  font-style: normal; font-weight: 700; font-display: swap;
+  src: url('fonts/InterTight-700-cyrillic.woff2') format('woff2');
+  unicode-range: U+0400-04FF;
+}
+
+/* JetBrains Mono — warm mono (substitute for Berkeley Mono / iA Writer Mono) */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal; font-weight: 400; font-display: swap;
+  src: url('fonts/JetBrainsMono-400-latin.woff2') format('woff2');
+  unicode-range: U+0000-024F, U+2000-206F;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal; font-weight: 400; font-display: swap;
+  src: url('fonts/JetBrainsMono-400-cyrillic.woff2') format('woff2');
+  unicode-range: U+0400-04FF;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal; font-weight: 500; font-display: swap;
+  src: url('fonts/JetBrainsMono-500-latin.woff2') format('woff2');
+  unicode-range: U+0000-024F, U+2000-206F;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal; font-weight: 500; font-display: swap;
+  src: url('fonts/JetBrainsMono-500-cyrillic.woff2') format('woff2');
+  unicode-range: U+0400-04FF;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal; font-weight: 600; font-display: swap;
+  src: url('fonts/JetBrainsMono-600-latin.woff2') format('woff2');
+  unicode-range: U+0000-024F, U+2000-206F;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal; font-weight: 600; font-display: swap;
+  src: url('fonts/JetBrainsMono-600-cyrillic.woff2') format('woff2');
+  unicode-range: U+0400-04FF;
+}
+
+/* -------------------- Tokens: Light mode -------------------- */
+:root {
+  /* ---- Color: surfaces ---- */
+  --bg-primary:        #FAF6EF; /* warm cream — never pure white */
+  --bg-secondary:      #F2EDE3; /* cards, panels */
+  --bg-elevated:       #FFFFFF; /* focused panel — pure white used sparingly as depth */
+  --bg-sunken:         #ECE6D9; /* wells, code blocks */
+
+  --border:            #E5DDD0; /* warm beige 1px */
+  --border-strong:     #D6CCBA; /* hovered / focused controls */
+
+  /* ---- Color: text ---- */
+  --text-primary:      #2B2620; /* warm near-black */
+  --text-secondary:    #6B6258; /* warm grey-brown */
+  --text-muted:        #9B9285;
+  --text-inverse:      #FAF6EF;
+
+  /* ---- Color: accents ---- */
+  --accent:            #C2571B; /* terracotta / burnt sienna — signature */
+  --accent-hover:      #A9481300; /* placeholder — set below */
+  --accent-hover:      #A94813;
+  --accent-soft:       #F2D9C7; /* 20%-tint backgrounds */
+  --accent-ghost:      #FAEADF; /* subtle accent surface */
+
+  --sage:              #7B8B6F; /* secondary accent — status markers */
+  --sage-soft:         #DCE4D3;
+  --sage-ghost:        #EDF1E7;
+
+  --ochre:             #D4A574; /* tertiary accent — decorative */
+  --ochre-soft:        #F2E3CA;
+  --ochre-ghost:       #F8EEDC;
+
+  /* ---- Color: semantic ---- */
+  --success:           var(--sage);
+  --success-soft:      var(--sage-soft);
+  --warning:           var(--ochre);
+  --warning-soft:      var(--ochre-soft);
+  --error:             #B34D3C; /* muted rust */
+  --error-soft:        #EED5CF;
+  --info:              #6B7D8F; /* slate-blue — only cold color, used sparingly */
+  --info-soft:         #DAE0E6;
+
+  /* ---- Radii ---- */
+  --radius-xs: 4px;
+  --radius-sm: 6px;   /* small elements */
+  --radius-md: 8px;   /* inputs */
+  --radius-lg: 12px;  /* cards */
+  --radius-xl: 16px;  /* hero / focused panels */
+  --radius-pill: 999px;
+
+  /* ---- Spacing (4px base grid) ---- */
+  --space-0: 0;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 40px;
+  --space-9: 56px;
+  --space-10: 72px;
+
+  /* ---- Shadows — soft, warm, minimal ---- */
+  --shadow-none:       none;
+  --shadow-1:          0 1px 2px rgba(43, 38, 32, 0.04);                           /* resting card */
+  --shadow-2:          0 2px 6px rgba(43, 38, 32, 0.06), 0 1px 2px rgba(43,38,32,0.04); /* hover lift */
+  --shadow-focus:      0 12px 32px -8px rgba(43, 38, 32, 0.18), 0 2px 6px rgba(43,38,32,0.06); /* FOCUSED panel */
+  --shadow-inset:      inset 0 1px 0 rgba(255, 255, 255, 0.5);
+
+  /* focus ring — accent-tinted */
+  --ring:              0 0 0 3px rgba(194, 87, 27, 0.22);
+  --ring-strong:       0 0 0 3px rgba(194, 87, 27, 0.38);
+
+  /* ---- Typography families ---- */
+  --font-sans: 'Inter Tight', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Fraunces', 'Iowan Old Style', 'Georgia', serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', 'Cascadia Mono', monospace;
+
+  /* ---- Type: font-variation tuning for Fraunces (display serif feel) ---- */
+  --fraunces-soft:  "SOFT" 50, "WONK" 0, "opsz" 144;
+  --fraunces-wonk:  "SOFT" 50, "WONK" 1, "opsz" 144;
+
+  /* ---- Motion ---- */
+  --ease-standard:  cubic-bezier(0.32, 0.72, 0, 1); /* Apple-ish, no bounce */
+  --ease-out-soft:  cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur-micro:      140ms;
+  --dur-quick:      200ms;
+  --dur-state:      280ms; /* state change — panel focus/recede */
+  --dur-page:       400ms;
+}
+
+/* -------------------- Tokens: Dark mode -------------------- */
+:root[data-theme="dark"],
+.dark {
+  --bg-primary:        #1F1B16; /* warm dark brown */
+  --bg-secondary:      #28231D;
+  --bg-elevated:       #332D25;
+  --bg-sunken:         #17140F;
+
+  --border:            #3D362D;
+  --border-strong:     #4E453A;
+
+  --text-primary:      #EDE7DB;
+  --text-secondary:    #B4A996;
+  --text-muted:        #7E7465;
+  --text-inverse:      #2B2620;
+
+  /* accents — lifted ~10% lightness for dark-bg legibility */
+  --accent:            #E07138;
+  --accent-hover:      #F3834A;
+  --accent-soft:       #4A2817;
+  --accent-ghost:      #35201400;
+  --accent-ghost:      #35201466;
+
+  --sage:              #A3B397;
+  --sage-soft:         #313A2C;
+  --sage-ghost:        #2A3027;
+
+  --ochre:             #E6BF91;
+  --ochre-soft:        #463825;
+  --ochre-ghost:       #352A1E;
+
+  --error:             #D76B59;
+  --error-soft:        #4A2823;
+  --info:              #8FA3B6;
+  --info-soft:         #2A333D;
+
+  --shadow-1:          0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-2:          0 2px 8px rgba(0, 0, 0, 0.4), 0 1px 2px rgba(0,0,0,0.3);
+  --shadow-focus:      0 16px 40px -8px rgba(0, 0, 0, 0.6), 0 2px 8px rgba(0,0,0,0.4);
+  --shadow-inset:      inset 0 1px 0 rgba(255,255,255,0.04);
+
+  --ring:              0 0 0 3px rgba(224, 113, 56, 0.30);
+  --ring-strong:       0 0 0 3px rgba(224, 113, 56, 0.48);
+}
+
+/* -------------------- Base element styles -------------------- */
+html, body {
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: "cv11", "ss01"; /* Inter Tight humanist alts */
+}
+
+/* Headings use the display serif */
+h1, h2, h3, .display {
+  font-family: var(--font-display);
+  font-variation-settings: var(--fraunces-soft);
+  font-weight: 500;
+  color: var(--text-primary);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+code, pre, kbd, samp, .mono { font-family: var(--font-mono); }
+
+/* -------------------- Semantic type classes -------------------- */
+.t-display-xl { font-family: var(--font-display); font-variation-settings: var(--fraunces-soft); font-weight: 500; font-size: 40px; line-height: 1.1; letter-spacing: -0.02em; }
+.t-display-l  { font-family: var(--font-display); font-variation-settings: var(--fraunces-soft); font-weight: 500; font-size: 24px; line-height: 1.2; letter-spacing: -0.01em; }
+.t-display-m  { font-family: var(--font-display); font-variation-settings: var(--fraunces-soft); font-weight: 500; font-size: 18px; line-height: 1.25; letter-spacing: -0.005em; }
+
+.t-h1         { font-family: var(--font-sans); font-weight: 600; font-size: 18px; line-height: 1.3; letter-spacing: -0.005em; }
+.t-h2         { font-family: var(--font-sans); font-weight: 600; font-size: 16px; line-height: 1.35; }
+
+.t-body-l     { font-size: 16px; line-height: 1.5; }
+.t-body-m     { font-size: 14px; line-height: 1.5; }
+.t-body-s     { font-size: 13px; line-height: 1.4; }
+.t-caption    { font-size: 11px; line-height: 1.3; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); font-weight: 500; }
+.t-mono       { font-family: var(--font-mono); font-size: 13px; line-height: 1.4; }
+
+.t-muted      { color: var(--text-muted); }
+.t-secondary  { color: var(--text-secondary); }
+
+/* -------------------- Utility: reduced motion -------------------- */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+/* -------------------- Skeleton pulse (loading) -------------------- */
+@keyframes cowork-pulse {
+  0%, 100% { opacity: 0.55; }
+  50%      { opacity: 0.85; }
+}
+.skeleton {
+  background: var(--bg-sunken);
+  border-radius: var(--radius-sm);
+  animation: cowork-pulse 1.6s var(--ease-standard) infinite;
+}
