@@ -100,6 +100,9 @@ async def _build_llm_messages(
     for msg in history:
         if msg.role == "user":
             messages.append({"role": "user", "content": msg.content})
+        elif msg.role == "system":
+            # Inline-edit echo or other system-level signals the LLM should see.
+            messages.append({"role": "system", "content": msg.content})
         elif msg.role == "assistant":
             item: dict[str, Any] = {"role": "assistant", "content": msg.content or ""}
             if msg.tool_calls_json:

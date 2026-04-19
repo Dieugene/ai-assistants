@@ -148,6 +148,22 @@ export const api = {
     return handleResponse<Artifact[]>(response);
   },
 
+  async patchArtifact(
+    contourId: string,
+    artifactId: string,
+    dataPatch: Record<string, unknown>,
+  ): Promise<Artifact> {
+    const response = await fetch(
+      `${BASE_URL}/api/contours/${contourId}/artifacts/${artifactId}`,
+      {
+        method: "PATCH",
+        headers: authHeaders(),
+        body: JSON.stringify({ data_json: dataPatch }),
+      },
+    );
+    return handleResponse<Artifact>(response);
+  },
+
   // ---------- Export ----------
   async exportContour(id: string): Promise<ExportResponse> {
     const response = await fetch(`${BASE_URL}/api/contours/${id}/export`, {

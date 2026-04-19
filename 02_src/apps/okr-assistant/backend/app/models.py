@@ -66,10 +66,11 @@ class Message(Base):
     contour_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("contours.id", ondelete="CASCADE"), nullable=False
     )
-    role: Mapped[str] = mapped_column(String(20), nullable=False)  # user | assistant | tool
+    role: Mapped[str] = mapped_column(String(20), nullable=False)  # user | assistant | tool | system
     content: Mapped[str] = mapped_column(Text, nullable=False)
     tool_calls_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     tool_call_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    metadata_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, server_default=func.now(), nullable=False
     )

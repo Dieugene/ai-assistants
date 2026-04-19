@@ -152,6 +152,12 @@ select:focus {
   border-radius: 4px;
 }
 
+/* List editor — remove button shows on row hover / focus */
+.list-editor-row:hover .list-editor-remove,
+.list-editor-row:focus-within .list-editor-remove {
+  opacity: 1 !important;
+}
+
 /* Phase stepper — clickable steps */
 .step-btn:hover .step-label {
   color: var(--fg-1) !important;

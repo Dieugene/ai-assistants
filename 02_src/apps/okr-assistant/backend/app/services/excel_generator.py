@@ -212,8 +212,10 @@ def _build_table_sheet(ws: Worksheet, contour: Any, artifacts: list[Any]) -> Non
     headers = [
         "Objective",
         "KR",
+        "Статус",
         "Тип метрики",
         "Baseline",
+        "Current",
         "Target",
         "Единица",
         "Владелец",
@@ -224,6 +226,13 @@ def _build_table_sheet(ws: Worksheet, contour: Any, artifacts: list[Any]) -> Non
         cell.font = HEADER_FONT
         cell.fill = HEADER_FILL
     row += 1
+
+    status_label = {
+        "draft": "Черновик",
+        "progress": "В работе",
+        "done": "Готово",
+        "risk": "Риск",
+    }
 
     objectives = _by_kind(artifacts, "objective")
     objectives.sort(key=lambda a: (a.position, a.created_at))
@@ -241,11 +250,18 @@ def _build_table_sheet(ws: Worksheet, contour: Any, artifacts: list[Any]) -> Non
 
         for kr in krs:
             kr_data = _parse_data(kr.data_json)
+            status_raw = kr_data.get("status") or ""
+            status = status_label.get(status_raw, status_raw)
+            current = kr_data.get("current")
+            if current is None:
+                current = ""
             values = [
                 obj_title,
                 kr_data.get("formulation", ""),
+                status,
                 kr_data.get("metric_type", ""),
                 kr_data.get("baseline", ""),
+                current,
                 kr_data.get("target", ""),
                 kr_data.get("unit", ""),
                 kr_data.get("owner", ""),
@@ -256,7 +272,7 @@ def _build_table_sheet(ws: Worksheet, contour: Any, artifacts: list[Any]) -> Non
                 cell.alignment = WRAP_ALIGN
             row += 1
 
-    widths = [35, 45, 14, 18, 18, 12, 20, 25]
+    widths = [35, 45, 14, 14, 14, 14, 14, 12, 20, 25]
     for idx, w in enumerate(widths, 1):
         col_letter = ws.cell(row=1, column=idx).column_letter
         ws.column_dimensions[col_letter].width = w
@@ -264,36 +280,68 @@ def _build_table_sheet(ws: Worksheet, contour: Any, artifacts: list[Any]) -> Non
 
 def _build_cadence_sheet(ws: Worksheet, artifacts: list[Any]) -> None:
     cadences = _by_kind(artifacts, "cadence")
-    if not cadences:
-        ws.cell(row=1, column=1, value="Каденция").font = TITLE_FONT
-        ws.cell(row=3, column=1, value="Не задана").alignment = WRAP_ALIGN
-        ws.column_dimensions["A"].width = 40
-        return
+    checkpoints = _by_kind(artifacts, "checkpoint")
 
     ws.cell(row=1, column=1, value="Каденция").font = TITLE_FONT
 
-    cadence = _parse_data(cadences[0].data_json)
-    pairs = [
-        ("Частота", cadence.get("frequency", "")),
-        ("Формат", cadence.get("format", "")),
-        ("Участники", cadence.get("participants", [])),
-        ("Критерии эскалации", cadence.get("escalation_criteria", [])),
-    ]
-
-    # header
     row = 3
-    ws.cell(row=row, column=1, value="Поле").font = HEADER_FONT
-    ws.cell(row=row, column=1).fill = HEADER_FILL
-    ws.cell(row=row, column=2, value="Значение").font = HEADER_FONT
-    ws.cell(row=row, column=2).fill = HEADER_FILL
-    row += 1
+    if cadences:
+        cadence = _parse_data(cadences[0].data_json)
+        pairs = [
+            ("Частота", cadence.get("frequency", "")),
+            ("Формат", cadence.get("format", "")),
+            ("Участники", cadence.get("participants", [])),
+            ("Критерии эскалации", cadence.get("escalation_criteria", [])),
+        ]
 
-    for label, val in pairs:
-        ws.cell(row=row, column=1, value=label).font = Font(bold=True)
-        if isinstance(val, list):
-            val = "\n".join(f"• {v}" for v in val)
-        ws.cell(row=row, column=2, value=val).alignment = WRAP_ALIGN
+        ws.cell(row=row, column=1, value="Поле").font = HEADER_FONT
+        ws.cell(row=row, column=1).fill = HEADER_FILL
+        ws.cell(row=row, column=2, value="Значение").font = HEADER_FONT
+        ws.cell(row=row, column=2).fill = HEADER_FILL
         row += 1
 
-    ws.column_dimensions["A"].width = 25
-    ws.column_dimensions["B"].width = 60
+        for label, val in pairs:
+            ws.cell(row=row, column=1, value=label).font = Font(bold=True)
+            if isinstance(val, list):
+                val = "\n".join(f"• {v}" for v in val)
+            ws.cell(row=row, column=2, value=val).alignment = WRAP_ALIGN
+            row += 1
+    else:
+        ws.cell(row=row, column=1, value="Правила каденции не заданы").alignment = WRAP_ALIGN
+        row += 1
+
+    if checkpoints:
+        row += 1
+        ws.cell(row=row, column=1, value="Контрольные точки").font = TITLE_FONT
+        row += 2
+
+        headers = ["Когда", "Что", "Кто", "Формат"]
+        for col_idx, title in enumerate(headers, 1):
+            cell = ws.cell(row=row, column=col_idx, value=title)
+            cell.font = HEADER_FONT
+            cell.fill = HEADER_FILL
+        row += 1
+
+        checkpoints_sorted = sorted(checkpoints, key=lambda a: (a.position, a.created_at))
+        for cp in checkpoints_sorted:
+            d = _parse_data(cp.data_json)
+            who = d.get("who") or []
+            if isinstance(who, list):
+                who_text = ", ".join(str(x) for x in who)
+            else:
+                who_text = str(who)
+            values = [
+                d.get("when", ""),
+                d.get("what", ""),
+                who_text,
+                d.get("format", ""),
+            ]
+            for col_idx, v in enumerate(values, 1):
+                cell = ws.cell(row=row, column=col_idx, value=v)
+                cell.alignment = WRAP_ALIGN
+            row += 1
+
+    ws.column_dimensions["A"].width = 30
+    ws.column_dimensions["B"].width = 45
+    ws.column_dimensions["C"].width = 35
+    ws.column_dimensions["D"].width = 35

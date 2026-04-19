@@ -1,20 +1,23 @@
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useContour } from "@/hooks/useContour";
-import { LEVEL_LABEL } from "@/data/dictionaries";
+import { LEVEL_LABEL, PHASES } from "@/data/dictionaries";
+import { api } from "@/lib/api";
 import {
   Badge,
   Button,
+  EditableText,
   Icon,
   type BadgeStatus,
 } from "@/components/primitives";
 import { ChatPane } from "@/components/ChatPane";
+import { PhaseStepper } from "@/components/PhaseStepper";
 import {
   ArtifactPanel,
   type ArtifactTab,
 } from "@/components/ArtifactPanel";
 import { ExportModal } from "@/components/ExportModal";
-import type { ContourStatus } from "@/types";
+import type { ContourStatus, Phase } from "@/types";
 
 function mapStatus(status: ContourStatus): BadgeStatus {
   switch (status) {
@@ -29,6 +32,17 @@ function mapStatus(status: ContourStatus): BadgeStatus {
   }
 }
 
+/**
+ * Fallback for `phases_visited`: treat all phases strictly before the current
+ * one as completed. Safe because PHASES is a linear workflow.
+ */
+function computeCompleted(currentPhase: Phase | null): Phase[] {
+  if (!currentPhase) return [];
+  const idx = PHASES.findIndex((p) => p.value === currentPhase);
+  if (idx <= 0) return [];
+  return PHASES.slice(0, idx).map((p) => p.value);
+}
+
 export function WorkspacePage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -40,6 +54,9 @@ export function WorkspacePage() {
     loading,
     error,
     sendMessage,
+    sendPhaseMessage,
+    editField,
+    retry,
     streaming,
     streamingText,
     toolCalls,
@@ -50,75 +67,94 @@ export function WorkspacePage() {
 
   const [activeTab, setActiveTab] = useState<ArtifactTab>("context");
   const [exportOpen, setExportOpen] = useState<boolean>(false);
+  const [titleError, setTitleError] = useState<string | null>(null);
+  const [localTitle, setLocalTitle] = useState<string | null>(null);
 
   const handleTabChange = (tab: ArtifactTab): void => {
     setActiveTab(tab);
     markTabSeen(tab);
   };
 
+  const handleTitleChange = async (next: string): Promise<void> => {
+    if (!id) return;
+    const trimmed = next.trim();
+    if (!trimmed) return;
+    if (contour && trimmed === contour.title) return;
+    // Optimistic: reflect immediately.
+    setLocalTitle(trimmed);
+    setTitleError(null);
+    try {
+      await api.patchContour(id, { title: trimmed });
+      // Keep localTitle in sync with server until a fresh contour re-render clears it.
+    } catch (e) {
+      setTitleError(e instanceof Error ? e.message : String(e));
+      setLocalTitle(null);
+    }
+  };
+
   if (loading) {
     return (
-      <PageShell>
-        <div
-          style={{
-            flex: 1,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            color: "var(--fg-3)",
-          }}
-        >
-          Загрузка контура…
-        </div>
-      </PageShell>
+      <div
+        style={{
+          flex: 1,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          color: "var(--fg-3)",
+        }}
+      >
+        Загрузка контура…
+      </div>
     );
   }
 
-  if (error || !contour) {
+  if (!contour) {
     return (
-      <PageShell>
+      <div
+        style={{
+          flex: 1,
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 14,
+          padding: 24,
+        }}
+      >
         <div
           style={{
-            flex: 1,
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 14,
-            padding: 24,
+            background: "var(--status-risk-bg)",
+            color: "var(--status-risk-fg)",
+            padding: "12px 16px",
+            borderRadius: "var(--radius-md)",
+            maxWidth: 520,
+            textAlign: "center",
           }}
         >
-          <div
-            style={{
-              background: "var(--status-risk-bg)",
-              color: "var(--status-risk-fg)",
-              padding: "12px 16px",
-              borderRadius: "var(--radius-md)",
-              maxWidth: 520,
-              textAlign: "center",
-            }}
-          >
-            {error?.message ?? "Контур не найден"}
-          </div>
-          <Button variant="ghost" onClick={() => navigate("/")}>
-            К списку контуров
-          </Button>
+          {error?.message ?? "Контур не найден"}
         </div>
-      </PageShell>
+        <Button variant="ghost" onClick={() => navigate("/")}>
+          К списку контуров
+        </Button>
+      </div>
     );
   }
+
+  const displayedTitle = localTitle ?? contour.title;
+  const retryErrorText =
+    !streaming && error ? error.message : null;
 
   return (
     <div
       style={{
-        height: "100vh",
+        flex: 1,
         display: "flex",
         flexDirection: "column",
+        minHeight: 0,
         background: "var(--bg-app)",
-        overflow: "hidden",
       }}
     >
-      {/* Header */}
+      {/* Contour header */}
       <div
         style={{
           display: "flex",
@@ -169,19 +205,21 @@ export function WorkspacePage() {
             minWidth: 0,
           }}
         >
-          <span
+          <EditableText
+            value={displayedTitle}
+            onChange={(next) => {
+              void handleTitleChange(next);
+            }}
+            placeholder="Название контура"
+            ariaLabel="Название контура"
             style={{
               fontSize: 17,
               fontWeight: 600,
               color: "var(--fg-1)",
               letterSpacing: "-0.005em",
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap",
+              maxWidth: "100%",
             }}
-          >
-            {contour.title}
-          </span>
+          />
           <span
             style={{
               fontSize: 11,
@@ -207,6 +245,18 @@ export function WorkspacePage() {
             {contour.horizon}
           </span>
           <Badge status={mapStatus(contour.status)} />
+          {titleError && (
+            <span
+              style={{
+                fontSize: 12,
+                color: "var(--status-risk-fg)",
+                marginLeft: 8,
+              }}
+              title={titleError}
+            >
+              Не удалось сохранить название
+            </span>
+          )}
         </div>
         <Button
           variant="secondary"
@@ -236,25 +286,38 @@ export function WorkspacePage() {
             minWidth: 0,
           }}
         >
-          <ChatPane
-            messages={messages}
-            streamingText={streamingText}
-            toolCalls={toolCalls}
-            streaming={streaming}
-            onSend={(t) => void sendMessage(t)}
-            disabled={streaming}
+          <PhaseStepper
+            currentPhase={phase}
+            completed={computeCompleted(phase)}
+            onPhaseClick={(p) => {
+              void sendPhaseMessage(p);
+            }}
           />
+          <div style={{ flex: 1, minHeight: 0 }}>
+            <ChatPane
+              messages={messages}
+              streamingText={streamingText}
+              toolCalls={toolCalls}
+              streaming={streaming}
+              onSend={(t) => void sendMessage(t)}
+              disabled={streaming}
+              typingHint="формулирует ответ…"
+              retryError={retryErrorText}
+              onRetry={() => void retry()}
+            />
+          </div>
         </section>
 
         <section style={{ minHeight: 0, minWidth: 0 }}>
           <ArtifactPanel
             artifacts={artifacts}
             contour={contour}
-            phase={phase}
             activeTab={activeTab}
             onTabChange={handleTabChange}
             updatedTabs={updatedTabs}
             highlightArtifactId={highlightedArtifactId}
+            editField={editField}
+            sendMessage={sendMessage}
           />
         </section>
       </div>
@@ -264,21 +327,6 @@ export function WorkspacePage() {
         onClose={() => setExportOpen(false)}
         contour={contour}
       />
-    </div>
-  );
-}
-
-function PageShell({ children }: { children: React.ReactNode }) {
-  return (
-    <div
-      style={{
-        minHeight: "100vh",
-        background: "var(--bg-app)",
-        display: "flex",
-        flexDirection: "column",
-      }}
-    >
-      {children}
     </div>
   );
 }

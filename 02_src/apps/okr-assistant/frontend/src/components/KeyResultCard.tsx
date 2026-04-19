@@ -1,49 +1,57 @@
-import { METRIC_TYPE_LABEL } from "@/data/dictionaries";
-import type { Artifact } from "@/types";
-import { Badge } from "./primitives";
+import type { Artifact, KeyResultData as KeyResultDataT } from "@/types";
+import { STATUS_BADGE_MAP, STATUS_LABELS } from "@/data/dictionaries";
+import { Avatar, Badge, EditableText, InlineNumber, initialsOf } from "./primitives";
 
-export interface KeyResultData {
-  formulation?: string;
-  metric_type?: "growth" | "achievement" | "share" | "binary";
-  baseline?: number | string | null;
-  target?: number | string | null;
-  unit?: string;
-  owner?: string;
-  data_source?: string;
-  is_outcome?: boolean;
-}
+// Re-export so existing modules still resolve `./KeyResultCard`.`KeyResultData`.
+export type KeyResultData = KeyResultDataT;
 
 export interface KeyResultCardProps {
   keyResult: Artifact;
   onClick?: () => void;
+  onOpen?: () => void;
+  onEditField?: (patch: Record<string, unknown>) => void | Promise<void>;
   highlight?: boolean;
-  /** Optional code like "KR-1.1"; caller computes from obj position + kr position. */
+  /** Optional code like "KR-1.1"; caller computes from obj + kr position. */
   code?: string;
 }
 
-function formatValue(v: number | string | null | undefined): string {
-  if (v === null || v === undefined || v === "") return "—";
-  if (typeof v === "number") {
-    return v
-      .toLocaleString("ru-RU", { maximumFractionDigits: 2 })
-      .replace(/\s/g, "\u00A0");
+function progressColor(status: string): string {
+  switch (status) {
+    case "done":
+      return "var(--status-done-fg)";
+    case "risk":
+      return "var(--status-risk-fg)";
+    case "draft":
+      return "var(--neutral-300)";
+    default:
+      return "var(--primary-500)";
   }
-  return String(v);
+}
+
+function clampPct(v: number | null | undefined): number {
+  if (typeof v !== "number" || Number.isNaN(v)) return 0;
+  return Math.max(0, Math.min(100, v));
 }
 
 export function KeyResultCard({
   keyResult,
   onClick,
+  onEditField,
   highlight = false,
   code,
 }: KeyResultCardProps) {
   const data = keyResult.data_json as KeyResultData;
-  const formulation = data.formulation ?? "Без формулировки";
+  const formulation = data.formulation ?? "";
   const unit = data.unit ?? "";
-  const baseline = formatValue(data.baseline);
-  const target = formatValue(data.target);
-  const metricLabel = data.metric_type ? METRIC_TYPE_LABEL[data.metric_type] : null;
-  const isOutcome = data.is_outcome !== false; // default true
+  const status = data.status ?? "progress";
+  const owner = data.owner ?? "";
+  const source = data.data_source ?? "";
+  const isInitiative = data.is_outcome === false;
+  const progress = clampPct(data.progress ?? null);
+
+  const edit = onEditField
+    ? (patch: Record<string, unknown>) => onEditField(patch)
+    : undefined;
 
   return (
     <div
@@ -61,6 +69,7 @@ export function KeyResultCard({
         transition: "background var(--dur-fast) var(--ease-out)",
       }}
     >
+      {/* Eyebrow */}
       <div
         style={{
           fontSize: 11,
@@ -76,77 +85,209 @@ export function KeyResultCard({
         }}
       >
         <span>Key Result{code ? ` · ${code}` : ""}</span>
-        {metricLabel && (
-          <>
-            <span>·</span>
-            <span style={{ textTransform: "none", letterSpacing: 0, fontWeight: 500 }}>
-              {metricLabel}
-            </span>
-          </>
+        {isInitiative && (
+          <span
+            style={{
+              textTransform: "none",
+              letterSpacing: 0,
+              fontWeight: 500,
+              fontSize: 11,
+              padding: "1px 6px",
+              borderRadius: 999,
+              border: "1px solid var(--neutral-200)",
+              color: "var(--fg-3)",
+              background: "transparent",
+            }}
+          >
+            initiative
+          </span>
         )}
       </div>
-      <div
+
+      {/* Formulation */}
+      <EditableText
+        value={formulation}
+        onChange={edit ? (next) => edit({ formulation: next }) : undefined}
+        multiline
+        placeholder="сформулируйте Key Result"
         style={{
-          fontSize: 15,
+          fontSize: 14.5,
           fontWeight: 500,
           color: "var(--fg-1)",
           lineHeight: "22px",
         }}
-      >
-        {formulation}
-      </div>
+      />
+
+      {/* Status badge */}
       <div style={{ justifySelf: "end" }}>
-        <Badge status={isOutcome ? "agreed" : "draft"}>
-          {isOutcome ? "outcome" : "initiative"}
+        <Badge status={STATUS_BADGE_MAP[status]}>
+          {STATUS_LABELS[status]}
         </Badge>
       </div>
+
+      {/* Metric trio */}
+      <div
+        style={{
+          gridColumn: "1/-1",
+          display: "grid",
+          gridAutoFlow: "column",
+          gridAutoColumns: "minmax(0, 1fr)",
+          gap: 16,
+          alignItems: "center",
+          marginTop: 6,
+        }}
+      >
+        <MetricCell label="BASELINE">
+          <InlineNumber
+            value={data.baseline ?? ""}
+            prefix={unit || undefined}
+            onChange={edit ? (n) => edit({ baseline: n }) : undefined}
+            placeholder="—"
+            width={96}
+          />
+        </MetricCell>
+        <Arrow />
+        <MetricCell label="ТЕКУЩЕЕ">
+          <InlineNumber
+            value={data.current ?? ""}
+            prefix={unit || undefined}
+            onChange={edit ? (n) => edit({ current: n }) : undefined}
+            placeholder="—"
+            width={96}
+          />
+        </MetricCell>
+        <Arrow />
+        <MetricCell label="ЦЕЛЬ">
+          <InlineNumber
+            value={data.target ?? ""}
+            prefix={unit || undefined}
+            onChange={edit ? (n) => edit({ target: n }) : undefined}
+            placeholder="—"
+            width={96}
+          />
+        </MetricCell>
+      </div>
+
+      {/* Progress bar */}
+      <div
+        style={{
+          gridColumn: "1/-1",
+          height: 3,
+          background: "var(--neutral-150, var(--neutral-200))",
+          borderRadius: 2,
+          overflow: "hidden",
+          marginTop: 10,
+        }}
+      >
+        <span
+          style={{
+            display: "block",
+            height: "100%",
+            background: progressColor(status),
+            borderRadius: 2,
+            width: `${Math.max(2, progress)}%`,
+            transition: "width var(--dur-slow) var(--ease-out)",
+          }}
+        />
+      </div>
+
+      {/* Owner + source */}
       <div
         style={{
           gridColumn: "1/-1",
           display: "flex",
-          alignItems: "baseline",
-          gap: 12,
-          fontFamily: "var(--font-mono)",
-          fontVariantNumeric: "tabular-nums",
-          fontSize: 13,
-          color: "var(--fg-2)",
-          marginTop: 4,
+          gap: 16,
+          marginTop: 8,
+          alignItems: "center",
+          fontSize: 12.5,
+          color: "var(--fg-3)",
           flexWrap: "wrap",
         }}
       >
-        <span>
-          Baseline{" "}
-          <b style={{ color: "var(--fg-1)", fontWeight: 500 }}>
-            {unit}
-            {baseline}
-          </b>
-        </span>
-        <span style={{ color: "var(--fg-muted)" }}>→</span>
-        <span>
-          Target{" "}
-          <b style={{ color: "var(--fg-1)", fontWeight: 500 }}>
-            {unit}
-            {target}
-          </b>
-        </span>
-        {data.owner && (
-          <span style={{ marginLeft: "auto", color: "var(--fg-3)" }}>
-            {data.owner}
-          </span>
-        )}
-      </div>
-      {data.data_source && (
-        <div
+        <span
           style={{
-            gridColumn: "1/-1",
-            fontSize: 12,
-            color: "var(--fg-3)",
-            marginTop: 2,
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 8,
+            minWidth: 0,
           }}
         >
-          Источник: {data.data_source}
-        </div>
-      )}
+          <Avatar glyph={initialsOf(owner)} size={22} tone="neutral" />
+          <EditableText
+            value={owner}
+            onChange={edit ? (next) => edit({ owner: next }) : undefined}
+            placeholder="владелец"
+            style={{ fontSize: 13, color: "var(--fg-2)" }}
+          />
+        </span>
+        <span
+          style={{
+            display: "inline-flex",
+            alignItems: "baseline",
+            gap: 6,
+            minWidth: 0,
+          }}
+        >
+          <span style={{ color: "var(--fg-muted)" }}>Источник:</span>
+          <EditableText
+            value={source}
+            onChange={edit ? (next) => edit({ data_source: next }) : undefined}
+            placeholder="источник данных"
+            style={{ fontSize: 13, color: "var(--fg-2)" }}
+          />
+        </span>
+      </div>
     </div>
+  );
+}
+
+function MetricCell({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        gap: 2,
+        minWidth: 0,
+      }}
+    >
+      <span
+        style={{
+          fontSize: 10,
+          color: "var(--fg-3)",
+          textTransform: "uppercase",
+          letterSpacing: "0.08em",
+          fontWeight: 600,
+        }}
+      >
+        {label}
+      </span>
+      <span style={{ fontSize: 14, color: "var(--fg-1)" }}>{children}</span>
+    </div>
+  );
+}
+
+function Arrow() {
+  return (
+    <span
+      aria-hidden
+      style={{
+        color: "var(--neutral-200)",
+        fontSize: 14,
+        fontWeight: 500,
+        justifySelf: "center",
+        alignSelf: "end",
+        padding: "0 4px",
+        userSelect: "none",
+      }}
+    >
+      →
+    </span>
   );
 }

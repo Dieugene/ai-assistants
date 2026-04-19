@@ -1,22 +1,32 @@
 import { Fragment, type CSSProperties } from "react";
-import type { Artifact } from "@/types";
-import { METRIC_TYPE_LABEL } from "@/data/dictionaries";
-import type { KeyResultData } from "./KeyResultCard";
-import type { ObjectiveData } from "./ObjectiveCard";
+import type {
+  Artifact,
+  ArtifactStatus,
+  KeyResultData,
+  MetricType,
+  ObjectiveData,
+} from "@/types";
+import {
+  METRIC_TYPES,
+  STATUS_BADGE_MAP,
+  STATUS_LABELS,
+} from "@/data/dictionaries";
+import {
+  Avatar,
+  Badge,
+  EditableText,
+  InlineNumber,
+  SelectBase,
+  initialsOf,
+} from "./primitives";
 
 export interface TableTabProps {
   artifacts: Artifact[];
   highlightArtifactId?: string | null;
-}
-
-function fmt(v: number | string | null | undefined): string {
-  if (v === null || v === undefined || v === "") return "—";
-  if (typeof v === "number") {
-    return v
-      .toLocaleString("ru-RU", { maximumFractionDigits: 2 })
-      .replace(/\s/g, "\u00A0");
-  }
-  return String(v);
+  editField?: (
+    artifactId: string,
+    patch: Record<string, unknown>,
+  ) => Promise<void>;
 }
 
 const th: CSSProperties = {
@@ -36,12 +46,18 @@ const td: CSSProperties = {
   lineHeight: "18px",
 };
 
-const tdMono: CSSProperties = {
-  fontFamily: "var(--font-mono)",
-  fontVariantNumeric: "tabular-nums",
+const STATUS_CYCLE: ArtifactStatus[] = ["draft", "progress", "done", "risk"];
+const nextStatus = (s: ArtifactStatus | undefined): ArtifactStatus => {
+  const current = s ?? "progress";
+  const idx = STATUS_CYCLE.indexOf(current);
+  return STATUS_CYCLE[(idx + 1) % STATUS_CYCLE.length] ?? "progress";
 };
 
-export function TableTab({ artifacts, highlightArtifactId }: TableTabProps) {
+export function TableTab({
+  artifacts,
+  highlightArtifactId,
+  editField,
+}: TableTabProps) {
   const objectives = artifacts
     .filter((a) => a.kind === "objective")
     .sort((a, b) => a.position - b.position);
@@ -74,6 +90,10 @@ export function TableTab({ artifacts, highlightArtifactId }: TableTabProps) {
     );
   }
 
+  const patch = (id: string, p: Record<string, unknown>): void => {
+    void editField?.(id, p);
+  };
+
   return (
     <div
       style={{
@@ -93,20 +113,22 @@ export function TableTab({ artifacts, highlightArtifactId }: TableTabProps) {
       >
         <colgroup>
           <col style={{ width: "28%" }} />
+          <col style={{ width: "13%" }} />
+          <col style={{ width: "12%" }} />
           <col style={{ width: "12%" }} />
           <col style={{ width: "13%" }} />
-          <col style={{ width: "13%" }} />
-          <col style={{ width: "13%" }} />
-          <col style={{ width: "21%" }} />
+          <col style={{ width: "12%" }} />
+          <col style={{ width: "10%" }} />
         </colgroup>
         <thead>
           <tr style={{ background: "var(--neutral-50)" }}>
             <th style={th}>Key Result</th>
-            <th style={th}>Метрика</th>
+            <th style={th}>Тип метрики</th>
             <th style={{ ...th, textAlign: "right" }}>Baseline</th>
             <th style={{ ...th, textAlign: "right" }}>Target</th>
             <th style={th}>Владелец</th>
             <th style={th}>Источник</th>
+            <th style={th}>Статус</th>
           </tr>
         </thead>
         <tbody>
@@ -117,7 +139,7 @@ export function TableTab({ artifacts, highlightArtifactId }: TableTabProps) {
               <Fragment key={obj.id}>
                 <tr>
                   <td
-                    colSpan={6}
+                    colSpan={7}
                     style={{
                       padding: "14px 14px 8px",
                       background: "var(--neutral-50)",
@@ -166,7 +188,7 @@ export function TableTab({ artifacts, highlightArtifactId }: TableTabProps) {
                 {krs.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={6}
+                      colSpan={7}
                       style={{
                         ...td,
                         fontStyle: "italic",
@@ -181,6 +203,8 @@ export function TableTab({ artifacts, highlightArtifactId }: TableTabProps) {
                     const d = kr.data_json as KeyResultData;
                     const isHighlighted = highlightArtifactId === kr.id;
                     const unit = d.unit ?? "";
+                    const status: ArtifactStatus = d.status ?? "progress";
+                    const owner = d.owner ?? "";
                     return (
                       <tr
                         key={kr.id}
@@ -198,31 +222,128 @@ export function TableTab({ artifacts, highlightArtifactId }: TableTabProps) {
                           >
                             KR-{oi + 1}.{ki + 1}
                           </div>
-                          <div
+                          <EditableText
+                            value={d.formulation ?? ""}
+                            onChange={
+                              editField
+                                ? (v) => patch(kr.id, { formulation: v })
+                                : undefined
+                            }
+                            placeholder="формулировка Key Result…"
                             style={{
                               fontSize: 13,
                               color: "var(--fg-1)",
                               lineHeight: "18px",
                             }}
+                          />
+                        </td>
+                        <td style={td}>
+                          {editField ? (
+                            <SelectBase<MetricType>
+                              value={(d.metric_type ?? "growth") as MetricType}
+                              onChange={(v) =>
+                                patch(kr.id, { metric_type: v })
+                              }
+                              options={METRIC_TYPES}
+                              ariaLabel="Тип метрики"
+                            />
+                          ) : (
+                            <span>{d.metric_type ?? "—"}</span>
+                          )}
+                        </td>
+                        <td style={{ ...td, textAlign: "right" }}>
+                          <InlineNumber
+                            value={d.baseline ?? ""}
+                            prefix={unit}
+                            onChange={
+                              editField
+                                ? (v) => patch(kr.id, { baseline: v })
+                                : undefined
+                            }
+                            ariaLabel="Baseline"
+                          />
+                        </td>
+                        <td style={{ ...td, textAlign: "right" }}>
+                          <InlineNumber
+                            value={d.target ?? ""}
+                            prefix={unit}
+                            onChange={
+                              editField
+                                ? (v) => patch(kr.id, { target: v })
+                                : undefined
+                            }
+                            ariaLabel="Target"
+                          />
+                        </td>
+                        <td style={td}>
+                          <div
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              gap: 8,
+                            }}
                           >
-                            {d.formulation ?? "—"}
+                            <Avatar
+                              glyph={initialsOf(owner)}
+                              size={22}
+                              tone="neutral"
+                            />
+                            <EditableText
+                              value={owner}
+                              onChange={
+                                editField
+                                  ? (v) => patch(kr.id, { owner: v })
+                                  : undefined
+                              }
+                              placeholder="владелец"
+                              style={{ fontSize: 13, flex: 1, minWidth: 0 }}
+                            />
                           </div>
                         </td>
                         <td style={td}>
-                          {d.metric_type
-                            ? METRIC_TYPE_LABEL[d.metric_type]
-                            : "—"}
+                          <EditableText
+                            value={d.data_source ?? ""}
+                            onChange={
+                              editField
+                                ? (v) => patch(kr.id, { data_source: v })
+                                : undefined
+                            }
+                            placeholder="источник"
+                            style={{
+                              fontSize: 13,
+                              color: "var(--fg-2)",
+                            }}
+                          />
                         </td>
-                        <td style={{ ...td, ...tdMono, textAlign: "right" }}>
-                          {unit}
-                          {fmt(d.baseline)}
+                        <td style={td}>
+                          <button
+                            type="button"
+                            onClick={
+                              editField
+                                ? () =>
+                                    patch(kr.id, { status: nextStatus(status) })
+                                : undefined
+                            }
+                            disabled={!editField}
+                            style={{
+                              background: "transparent",
+                              border: "none",
+                              padding: 0,
+                              cursor: editField ? "pointer" : "default",
+                              fontFamily: "inherit",
+                            }}
+                            aria-label={`Статус: ${STATUS_LABELS[status]}`}
+                            title={
+                              editField
+                                ? "Клик — сменить статус"
+                                : STATUS_LABELS[status]
+                            }
+                          >
+                            <Badge status={STATUS_BADGE_MAP[status]}>
+                              {STATUS_LABELS[status]}
+                            </Badge>
+                          </button>
                         </td>
-                        <td style={{ ...td, ...tdMono, textAlign: "right" }}>
-                          {unit}
-                          {fmt(d.target)}
-                        </td>
-                        <td style={td}>{d.owner ?? "—"}</td>
-                        <td style={td}>{d.data_source ?? "—"}</td>
                       </tr>
                     );
                   })

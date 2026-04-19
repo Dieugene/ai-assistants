@@ -109,6 +109,7 @@ class MessageOut(BaseModel):
     content: str
     tool_calls: list[dict[str, Any]] | None = Field(default=None, validation_alias="tool_calls_json")
     tool_call_id: str | None = None
+    metadata: dict[str, Any] | None = Field(default=None, validation_alias="metadata_json")
     created_at: datetime
 
     @field_validator("tool_calls", mode="before")
@@ -119,6 +120,28 @@ class MessageOut(BaseModel):
         if isinstance(v, str):
             return json.loads(v)
         return v
+
+    @field_validator("metadata", mode="before")
+    @classmethod
+    def _decode_metadata(cls, v: Any) -> Any:
+        if v is None or v == "":
+            return None
+        if isinstance(v, str):
+            return json.loads(v)
+        return v
+
+
+# ---------- Artifact patch ----------
+
+
+class ArtifactPatch(BaseModel):
+    """Partial update for an artifact's data_json.
+
+    Only fields present in `data_json` are merged into the stored JSON
+    (shallow-merge). Unrelated fields stay as-is.
+    """
+
+    data_json: dict[str, Any] = Field(default_factory=dict)
 
 
 # ---------- Composite ----------

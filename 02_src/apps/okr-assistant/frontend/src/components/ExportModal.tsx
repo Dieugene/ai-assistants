@@ -1,12 +1,17 @@
 import { useEffect, useState } from "react";
-import type { Contour } from "@/types";
+import type { Contour, ContourSummary } from "@/types";
 import { api } from "@/lib/api";
 import { Button, Icon } from "./primitives";
 
 export interface ExportModalProps {
   open: boolean;
   onClose: () => void;
-  contour: Contour;
+  /**
+   * The contour to export. When a `ContourSummary` is supplied we also
+   * render Objectives/Key Results counts under the title; for a bare
+   * `Contour` (e.g. from WorkspacePage) the counts are omitted.
+   */
+  contour: Contour | ContourSummary;
 }
 
 type Phase = "idle" | "requesting" | "ready" | "downloading" | "done" | "error";
@@ -16,27 +21,47 @@ interface ExportResult {
   filename: string;
 }
 
+interface Scope {
+  tree: boolean;
+  table: boolean;
+  cadence: boolean;
+}
+
 export function ExportModal({ open, onClose, contour }: ExportModalProps) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [result, setResult] = useState<ExportResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [scope, setScope] = useState<Scope>({
+    tree: true,
+    table: true,
+    cadence: true,
+  });
 
   useEffect(() => {
     if (open) {
       setPhase("idle");
       setResult(null);
       setError(null);
+      setScope({ tree: true, table: true, cadence: true });
     }
   }, [open]);
 
   if (!open) return null;
 
   const busy = phase === "requesting" || phase === "downloading";
+  const summary = contour as Partial<ContourSummary>;
+  const objectivesCount = summary.objectives_count;
+  const keyResultsCount = summary.key_results_count;
+  const hasCounts =
+    typeof objectivesCount === "number" && typeof keyResultsCount === "number";
 
   const startExport = async (): Promise<void> => {
     setPhase("requesting");
     setError(null);
     try {
+      // NOTE: `scope` is local-only for now — the backend exports the full
+      // contour. Scope filtering is on the roadmap; until then the flags
+      // are a UX affordance that matches the prototype.
       const res = await api.exportContour(contour.id);
       setResult(res);
       setPhase("ready");
@@ -51,8 +76,6 @@ export function ExportModal({ open, onClose, contour }: ExportModalProps) {
     setPhase("downloading");
     setError(null);
     try {
-      // Use fetch+blob so we can pass the auth header, then trigger a save
-      // via a temporary anchor.
       const token = localStorage.getItem("token");
       const response = await fetch(api.fileUrl(result.file_id), {
         headers: token ? { Authorization: `Bearer ${token}` } : undefined,
@@ -68,12 +91,19 @@ export function ExportModal({ open, onClose, contour }: ExportModalProps) {
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      // revoke on next tick to let the browser pick it up
       setTimeout(() => URL.revokeObjectURL(url), 0);
       setPhase("done");
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setPhase("error");
+    }
+  };
+
+  const retry = () => {
+    if (result) {
+      void download();
+    } else {
+      void startExport();
     }
   };
 
@@ -98,12 +128,14 @@ export function ExportModal({ open, onClose, contour }: ExportModalProps) {
           borderRadius: "var(--radius-xl)",
           padding: "24px 28px 22px",
           boxShadow: "var(--shadow-lg)",
-          width: 520,
+          width: 560,
           maxWidth: "calc(100vw - 48px)",
+          maxHeight: "calc(100vh - 48px)",
           position: "relative",
           display: "flex",
           flexDirection: "column",
           gap: 16,
+          overflowY: "auto",
         }}
       >
         <button
@@ -143,6 +175,12 @@ export function ExportModal({ open, onClose, contour }: ExportModalProps) {
           </div>
           <div style={{ fontSize: 13, color: "var(--fg-3)", marginTop: 4 }}>
             {contour.title}
+            {hasCounts && (
+              <>
+                {" — "}
+                {objectivesCount} Objectives, {keyResultsCount} Key Results
+              </>
+            )}
           </div>
         </div>
 
@@ -156,8 +194,58 @@ export function ExportModal({ open, onClose, contour }: ExportModalProps) {
             lineHeight: "20px",
           }}
         >
-          Ассистент подготовит XLSX-файл с тремя листами: дерево OKR,
-          плоская таблица KR и план каденции.
+          Ассистент подготовит XLSX-файл с тремя листами: дерево OKR, плоская
+          таблица KR и план каденции.
+        </div>
+
+        <div>
+          <div
+            style={{
+              fontSize: 12,
+              color: "var(--fg-3)",
+              fontWeight: 500,
+              marginBottom: 8,
+            }}
+          >
+            Содержимое
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            {(
+              [
+                { k: "tree", lbl: "Дерево OKR" },
+                { k: "table", lbl: "Таблица" },
+                { k: "cadence", lbl: "Каденция" },
+              ] as const
+            ).map((r) => (
+              <label
+                key={r.k}
+                style={{
+                  display: "flex",
+                  gap: 10,
+                  alignItems: "center",
+                  padding: "6px 2px",
+                  fontSize: 14,
+                  color: "var(--fg-1)",
+                  cursor: busy ? "not-allowed" : "pointer",
+                }}
+              >
+                <input
+                  type="checkbox"
+                  disabled={busy}
+                  checked={scope[r.k]}
+                  onChange={(e) =>
+                    setScope((prev) => ({ ...prev, [r.k]: e.target.checked }))
+                  }
+                  style={{
+                    accentColor: "var(--primary-500)",
+                    width: 15,
+                    height: 15,
+                  }}
+                />
+                {r.lbl}
+              </label>
+            ))}
+          </div>
         </div>
 
         {phase === "requesting" && <Status text="формируем файл…" />}
@@ -196,9 +284,31 @@ export function ExportModal({ open, onClose, contour }: ExportModalProps) {
               padding: "10px 14px",
               borderRadius: "var(--radius-md)",
               fontSize: 13.5,
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: 10,
             }}
           >
-            {error}
+            <span>Не удалось выгрузить — {error}</span>
+            <button
+              type="button"
+              onClick={retry}
+              disabled={busy}
+              style={{
+                background: "transparent",
+                border: "1px solid var(--status-risk-fg)",
+                padding: "4px 10px",
+                borderRadius: 6,
+                color: "var(--status-risk-fg)",
+                fontSize: 13,
+                fontFamily: "inherit",
+                cursor: busy ? "not-allowed" : "pointer",
+                fontWeight: 500,
+              }}
+            >
+              Повторить
+            </button>
           </div>
         )}
 
@@ -213,7 +323,7 @@ export function ExportModal({ open, onClose, contour }: ExportModalProps) {
           <Button variant="ghost" onClick={onClose} disabled={busy}>
             {phase === "done" ? "Закрыть" : "Отмена"}
           </Button>
-          {phase === "idle" || phase === "error" ? (
+          {(phase === "idle" || phase === "error") && !result ? (
             <Button
               variant="primary"
               leftIcon="download"
@@ -222,11 +332,12 @@ export function ExportModal({ open, onClose, contour }: ExportModalProps) {
             >
               Сформировать файл
             </Button>
-          ) : phase === "ready" ? (
+          ) : phase === "ready" || (phase === "error" && result) ? (
             <Button
               variant="primary"
               leftIcon="download"
               onClick={() => void download()}
+              disabled={busy}
             >
               Скачать
             </Button>

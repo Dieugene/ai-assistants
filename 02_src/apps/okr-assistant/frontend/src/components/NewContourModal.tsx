@@ -1,7 +1,8 @@
 import { useEffect, useState, type ChangeEvent, type ReactNode } from "react";
 import type { Contour, Level } from "@/types";
-import { LEVELS } from "@/data/dictionaries";
+import { LEVELS, USERS } from "@/data/dictionaries";
 import { api } from "@/lib/api";
+import { useAuth } from "@/hooks/useAuth";
 import { Button, Icon } from "./primitives";
 
 const HORIZON_PRESETS: Array<{ id: string; label: string; value: string }> = [
@@ -23,10 +24,13 @@ export function NewContourModal({
   onClose,
   onCreated,
 }: NewContourModalProps) {
+  const { user } = useAuth();
   const [level, setLevel] = useState<Level>("team");
   const [horizonPreset, setHorizonPreset] = useState<string>("q1-26");
-  const [horizonCustom, setHorizonCustom] = useState<string>("");
+  const [customFrom, setCustomFrom] = useState<string>("");
+  const [customTo, setCustomTo] = useState<string>("");
   const [title, setTitle] = useState<string>("");
+  const [ownerId, setOwnerId] = useState<number>(() => user?.id ?? USERS[0]?.id ?? 1);
   const [busy, setBusy] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -34,18 +38,22 @@ export function NewContourModal({
     if (open) {
       setLevel("team");
       setHorizonPreset("q1-26");
-      setHorizonCustom("");
+      setCustomFrom("");
+      setCustomTo("");
       setTitle("");
+      setOwnerId(user?.id ?? USERS[0]?.id ?? 1);
       setBusy(false);
       setError(null);
     }
-  }, [open]);
+  }, [open, user?.id]);
 
   if (!open) return null;
 
   const horizonValue: string =
     horizonPreset === "custom"
-      ? horizonCustom.trim()
+      ? customFrom && customTo
+        ? `${customFrom} – ${customTo}`
+        : ""
       : HORIZON_PRESETS.find((h) => h.id === horizonPreset)?.value ?? "";
 
   const canCreate = title.trim().length > 0 && horizonValue.length > 0 && !busy;
@@ -55,6 +63,9 @@ export function NewContourModal({
     setBusy(true);
     setError(null);
     try {
+      // NOTE: `ownerId` is intentionally not sent — backend derives owner
+      // from the JWT token. The picker is a UX affordance; delegating
+      // ownership to another user is a post-POC feature.
       const contour = await api.createContour(level, horizonValue, title.trim());
       onCreated(contour);
     } catch (e) {
@@ -128,8 +139,8 @@ export function NewContourModal({
             Новый контур OKR
           </div>
           <div style={{ fontSize: 13, color: "var(--fg-3)", marginTop: 4 }}>
-            Определите уровень, горизонт и название — детали уточните в диалоге с
-            Cadence.
+            Определите уровень, горизонт и владельца — детали уточните в диалоге
+            с Cadence.
           </div>
         </div>
 
@@ -161,13 +172,24 @@ export function NewContourModal({
         </div>
 
         {horizonPreset === "custom" && (
-          <Field label="Свой горизонт">
-            <InputBase
-              value={horizonCustom}
-              onChange={(e) => setHorizonCustom(e.target.value)}
-              placeholder="например, Q3 2026 или 2026-07..2026-09"
-            />
-          </Field>
+          <div
+            style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}
+          >
+            <Field label="Начало">
+              <InputBase
+                type="date"
+                value={customFrom}
+                onChange={(e) => setCustomFrom(e.target.value)}
+              />
+            </Field>
+            <Field label="Окончание">
+              <InputBase
+                type="date"
+                value={customTo}
+                onChange={(e) => setCustomTo(e.target.value)}
+              />
+            </Field>
+          </div>
         )}
 
         <Field label="Название контура">
@@ -177,6 +199,19 @@ export function NewContourModal({
             placeholder="например, «Продуктовая команда, Q1 2026»"
             autoFocus
           />
+        </Field>
+
+        <Field label="Владелец">
+          <SelectBase
+            value={String(ownerId)}
+            onChange={(e) => setOwnerId(Number(e.target.value))}
+          >
+            {USERS.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.display_name}
+              </option>
+            ))}
+          </SelectBase>
         </Field>
 
         {error && (
@@ -208,11 +243,7 @@ export function NewContourModal({
             variant="primary"
             onClick={() => void handleCreate()}
             disabled={!canCreate}
-            style={
-              !canCreate
-                ? { opacity: 0.5, cursor: "not-allowed" }
-                : undefined
-            }
+            style={!canCreate ? { opacity: 0.5, cursor: "not-allowed" } : undefined}
           >
             {busy ? "Создаю…" : "Создать и открыть"}
           </Button>

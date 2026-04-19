@@ -5,16 +5,19 @@ import { Icon } from "./primitives";
 
 export interface PhaseStepperProps {
   currentPhase: Phase | null;
+  /** Phases already completed (usually all phases strictly before current). */
+  completed?: Phase[];
   onPhaseClick?: (phase: Phase) => void;
 }
 
 export function PhaseStepper({
   currentPhase,
+  completed = [],
   onPhaseClick,
 }: PhaseStepperProps) {
   const currentIdx = currentPhase
     ? PHASES.findIndex((p) => p.value === currentPhase)
-    : 0;
+    : -1;
 
   return (
     <div
@@ -28,7 +31,8 @@ export function PhaseStepper({
       }}
     >
       {PHASES.map((p, i) => {
-        const isDone = i < currentIdx;
+        const isDone =
+          completed.includes(p.value) || (currentIdx >= 0 && i < currentIdx);
         const isCurrent = p.value === currentPhase;
         const fg = isCurrent
           ? "var(--primary-700)"
@@ -106,7 +110,7 @@ export function PhaseStepper({
                   maxWidth: 24,
                   height: 1,
                   background:
-                    i < currentIdx
+                    currentIdx >= 0 && i < currentIdx
                       ? "var(--primary-300)"
                       : "var(--neutral-200)",
                   margin: "0 4px",

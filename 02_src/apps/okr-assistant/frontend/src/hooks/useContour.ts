@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
+import { PHASE_LABEL } from "@/data/dictionaries";
 import type { Artifact, Contour, Message, Phase, SseEvent } from "@/types";
 
 export interface ToolCallState {
@@ -16,6 +17,15 @@ export interface UseContourResult {
   loading: boolean;
   error: Error | null;
   sendMessage: (text: string) => Promise<void>;
+  /** PATCH artifact data_json with optimistic merge + rollback on error */
+  editField: (
+    artifactId: string,
+    patch: Record<string, unknown>,
+  ) => Promise<void>;
+  /** Send a chat message "Давайте вернёмся к фазе «<label>»." */
+  sendPhaseMessage: (phase: Phase) => Promise<void>;
+  /** Re-send the last user message. No-op if no previous user message. */
+  retry: () => Promise<void>;
   streaming: boolean;
   streamingText: string;
   toolCalls: ToolCallState[];
@@ -64,6 +74,7 @@ export function useContour(id: string | undefined): UseContourResult {
 
   const abortRef = useRef<AbortController | null>(null);
   const streamingTextRef = useRef<string>("");
+  const lastUserMessageRef = useRef<string | null>(null);
 
   // Initial load
   useEffect(() => {
@@ -221,6 +232,8 @@ export function useContour(id: string | undefined): UseContourResult {
       const trimmed = text.trim();
       if (!trimmed) return;
 
+      lastUserMessageRef.current = trimmed;
+
       // Optimistic user message. Use negative id to avoid collision with server ids.
       const optimistic: Message = {
         id: -Date.now(),
@@ -253,6 +266,73 @@ export function useContour(id: string | undefined): UseContourResult {
     [id, handleEvent],
   );
 
+  const editField = useCallback(
+    async (
+      artifactId: string,
+      patch: Record<string, unknown>,
+    ): Promise<void> => {
+      if (!id) return;
+
+      // Snapshot previous state for rollback.
+      let previous: Artifact | null = null;
+      setArtifacts((prev) => {
+        const idx = prev.findIndex((a) => a.id === artifactId);
+        if (idx === -1) return prev;
+        const current = prev[idx];
+        if (!current) return prev;
+        previous = current;
+        const merged: Artifact = {
+          ...current,
+          data_json: { ...current.data_json, ...patch },
+        };
+        const next = [...prev];
+        next[idx] = merged;
+        return next;
+      });
+
+      try {
+        const updated = await api.patchArtifact(id, artifactId, patch);
+        setArtifacts((prev) => {
+          const idx = prev.findIndex((a) => a.id === artifactId);
+          if (idx === -1) return prev;
+          const next = [...prev];
+          next[idx] = updated;
+          return next;
+        });
+      } catch (e) {
+        // Rollback to pre-edit snapshot.
+        if (previous) {
+          const snapshot = previous;
+          setArtifacts((prev) => {
+            const idx = prev.findIndex((a) => a.id === artifactId);
+            if (idx === -1) return prev;
+            const next = [...prev];
+            next[idx] = snapshot;
+            return next;
+          });
+        }
+        setError(e instanceof Error ? e : new Error(String(e)));
+        throw e instanceof Error ? e : new Error(String(e));
+      }
+    },
+    [id],
+  );
+
+  const sendPhaseMessage = useCallback(
+    async (targetPhase: Phase): Promise<void> => {
+      const label = PHASE_LABEL[targetPhase] ?? targetPhase;
+      await sendMessage(`Давайте вернёмся к фазе «${label}».`);
+    },
+    [sendMessage],
+  );
+
+  const retry = useCallback(async (): Promise<void> => {
+    const last = lastUserMessageRef.current;
+    if (!last) return;
+    setError(null);
+    await sendMessage(last);
+  }, [sendMessage]);
+
   return {
     contour,
     artifacts,
@@ -261,6 +341,9 @@ export function useContour(id: string | undefined): UseContourResult {
     loading,
     error,
     sendMessage,
+    editField,
+    sendPhaseMessage,
+    retry,
     streaming,
     streamingText,
     toolCalls,

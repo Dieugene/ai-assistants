@@ -137,6 +137,7 @@ async def execute_tool(
         "upsert_key_result": _upsert_key_result,
         "upsert_initiative": _upsert_initiative,
         "upsert_cadence": _upsert_cadence,
+        "upsert_checkpoint": _upsert_checkpoint,
         "delete_artifact": _delete_artifact,
         "set_phase": _set_phase,
         "add_annotation": _add_annotation,
@@ -205,7 +206,17 @@ async def _upsert_objective(
     db: AsyncSession,
     contour: Contour,
 ) -> ToolResult:
-    allowed = {"title", "description", "rationale", "owner", "priority_link"}
+    allowed = {
+        "title",
+        "description",
+        "rationale",
+        "owner",
+        "priority_link",
+        "team",
+        "status",
+        "progress",
+        "deadline",
+    }
     incoming = {k: v for k, v in args.items() if k in allowed}
 
     obj_id = args.get("id")
@@ -224,6 +235,10 @@ async def _upsert_objective(
             "rationale": "",
             "owner": "",
             "priority_link": "",
+            "team": "",
+            "status": "progress",
+            "progress": 0,
+            "deadline": contour.horizon or "",
         }
         data.update(incoming)
         artifact = Artifact(
@@ -272,6 +287,10 @@ async def _upsert_key_result(
         "owner",
         "data_source",
         "is_outcome",
+        "status",
+        "progress",
+        "current",
+        "deadline",
     }
     incoming = {k: v for k, v in args.items() if k in allowed}
 
@@ -299,6 +318,10 @@ async def _upsert_key_result(
             "owner": "",
             "data_source": "",
             "is_outcome": True,
+            "status": "progress",
+            "progress": 0,
+            "current": None,
+            "deadline": contour.horizon or "",
         }
         data.update(incoming)
         # Ensure default for is_outcome if not set
@@ -338,7 +361,7 @@ async def _upsert_initiative(
     if parent is None or parent.kind != "key_result":
         return ({"error": f"key_result {kr_id} не найден в этом контуре"}, [])
 
-    allowed = {"title", "description"}
+    allowed = {"title", "description", "owner", "due"}
     incoming = {k: v for k, v in args.items() if k in allowed}
 
     init_id = args.get("id")
@@ -356,7 +379,7 @@ async def _upsert_initiative(
         artifact.data_json = _dump(data)
     else:
         position = await _next_position(db, contour.id, "initiative", kr_id)
-        data = {"title": "", "description": ""}
+        data = {"title": "", "description": "", "owner": "", "due": ""}
         data.update(incoming)
         artifact = Artifact(
             id=str(uuid.uuid4()),
@@ -417,6 +440,72 @@ async def _upsert_cadence(
     art_dict = _artifact_to_dict(artifact)
     return (
         {"cadence": art_dict},
+        [{"type": "artifact_upsert", "artifact": art_dict}],
+    )
+
+
+async def _upsert_checkpoint(
+    args: dict[str, Any],
+    db: AsyncSession,
+    contour: Contour,
+) -> ToolResult:
+    """Create or update a checkpoint (collection under `kind="checkpoint"`).
+
+    Not a singleton — multiple checkpoints per contour. `id` triggers update,
+    absence triggers create. Parent_id stays None (top-level collection).
+    """
+    required = ("when", "what", "who", "format")
+    cp_id = args.get("id")
+
+    # On update only — required fields can be partial. On create — enforce all.
+    if not cp_id:
+        missing = [k for k in required if k not in args or args[k] in (None, "")]
+        if missing:
+            return (
+                {"error": f"upsert_checkpoint требует поля: {', '.join(missing)}"},
+                [],
+            )
+
+    allowed = {"when", "what", "who", "format"}
+    incoming: dict[str, Any] = {}
+    for k in allowed:
+        if k in args:
+            val = args[k]
+            if k == "who":
+                if isinstance(val, str):
+                    val = [s.strip() for s in val.split(",") if s.strip()]
+                if not isinstance(val, list):
+                    val = [str(val)] if val is not None else []
+            incoming[k] = val
+
+    if cp_id:
+        artifact = await _find_artifact(db, cp_id, contour.id)
+        if artifact is None or artifact.kind != "checkpoint":
+            return ({"error": f"checkpoint {cp_id} не найден в этом контуре"}, [])
+        data = _load(artifact.data_json)
+        data.update(incoming)
+        artifact.data_json = _dump(data)
+    else:
+        position = await _next_position(db, contour.id, "checkpoint", None)
+        data = {"when": "", "what": "", "who": [], "format": ""}
+        data.update(incoming)
+        artifact = Artifact(
+            id=str(uuid.uuid4()),
+            contour_id=contour.id,
+            kind="checkpoint",
+            data_json=_dump(data),
+            parent_id=None,
+            position=position,
+        )
+        db.add(artifact)
+
+    contour.updated_at = datetime.utcnow()
+    await db.commit()
+    await db.refresh(artifact)
+
+    art_dict = _artifact_to_dict(artifact)
+    return (
+        {"checkpoint": art_dict},
         [{"type": "artifact_upsert", "artifact": art_dict}],
     )
 

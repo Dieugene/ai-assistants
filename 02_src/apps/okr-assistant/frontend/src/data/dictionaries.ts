@@ -1,4 +1,20 @@
-import type { Phase, Level, ArtifactKind } from "@/types";
+import type { ArtifactKind, ArtifactStatus, Level, Phase } from "@/types";
+import type { BadgeStatus } from "@/components/primitives";
+
+/**
+ * Seed users — used by `NewContourModal` until backend exposes `/api/users`.
+ * Keep IDs aligned with backend seed data.
+ */
+export interface SeedUser {
+  id: number;
+  display_name: string;
+}
+
+export const USERS: SeedUser[] = [
+  { id: 1, display_name: "Елена Иванова" },
+  { id: 2, display_name: "Дмитрий Петров" },
+  { id: 3, display_name: "Админ" },
+];
 
 export interface LevelOption {
   value: Level;
@@ -84,7 +100,23 @@ export const ARTIFACT_KIND_LABEL: Record<ArtifactKind, string> = {
   key_result: "Key Result",
   initiative: "Инициатива",
   cadence: "Каденция",
+  checkpoint: "Чекпоинт",
   annotation: "Аннотация",
+};
+
+export const STATUS_LABELS: Record<ArtifactStatus, string> = {
+  draft: "Черновик",
+  progress: "В работе",
+  done: "Готово",
+  risk: "Риск",
+};
+
+/** Maps artifact status → badge variant understood by <Badge>. */
+export const STATUS_BADGE_MAP: Record<ArtifactStatus, BadgeStatus> = {
+  draft: "draft",
+  progress: "progress",
+  done: "done",
+  risk: "risk",
 };
 
 /**

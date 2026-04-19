@@ -1,6 +1,5 @@
 import { useState } from "react";
-import type { Artifact, Contour, Phase } from "@/types";
-import { PhaseStepper } from "./PhaseStepper";
+import type { Artifact, Contour } from "@/types";
 import { ContextTab } from "./ContextTab";
 import { TreeTab } from "./TreeTab";
 import { TableTab } from "./TableTab";
@@ -18,7 +17,7 @@ export type ArtifactTab =
 const TAB_DEFS: Array<{ value: ArtifactTab; label: string }> = [
   { value: "context", label: "Контекст" },
   { value: "tree", label: "Дерево OKR" },
-  { value: "table", label: "Таблица" },
+  { value: "table", label: "Таблица OKR" },
   { value: "cadence", label: "Каденция" },
   { value: "initiatives", label: "Инициативы" },
 ];
@@ -26,23 +25,25 @@ const TAB_DEFS: Array<{ value: ArtifactTab; label: string }> = [
 export interface ArtifactPanelProps {
   artifacts: Artifact[];
   contour: Contour;
-  phase: Phase | null;
   activeTab: ArtifactTab;
   onTabChange: (tab: ArtifactTab) => void;
   updatedTabs: Set<string>;
   highlightArtifactId?: string | null;
-  onPhaseClick?: (phase: Phase) => void;
+  /** Inline-edit of artifact data_json. Optimistic merge + rollback lives in useContour. */
+  editField?: (artifactId: string, patch: Record<string, unknown>) => Promise<void>;
+  /** Chat message dispatch — used for add/remove actions handled by the LLM. */
+  sendMessage?: (text: string) => Promise<void>;
 }
 
 export function ArtifactPanel({
   artifacts,
   contour,
-  phase,
   activeTab,
   onTabChange,
   updatedTabs,
   highlightArtifactId,
-  onPhaseClick,
+  editField,
+  sendMessage,
 }: ArtifactPanelProps) {
   const [drawer, setDrawer] = useState<Artifact | null>(null);
 
@@ -60,8 +61,6 @@ export function ArtifactPanel({
         minWidth: 0,
       }}
     >
-      <PhaseStepper currentPhase={phase} onPhaseClick={onPhaseClick} />
-
       <div
         style={{
           background: "var(--bg-surface)",
@@ -127,29 +126,53 @@ export function ArtifactPanel({
         }}
       >
         {activeTab === "context" && (
-          <ContextTab context={context} contour={contour} />
+          <ContextTab
+            context={context}
+            editField={editField}
+            highlight={!!highlightArtifactId && context?.id === highlightArtifactId}
+          />
         )}
         {activeTab === "tree" && (
           <TreeTab
             artifacts={artifacts}
+            contour={contour}
             highlightArtifactId={highlightArtifactId}
             onArtifactClick={setDrawer}
+            sendMessage={sendMessage}
+            editField={editField}
           />
         )}
         {activeTab === "table" && (
           <TableTab
             artifacts={artifacts}
             highlightArtifactId={highlightArtifactId}
+            editField={editField}
           />
         )}
-        {activeTab === "cadence" && <CadenceTab cadence={cadence} />}
-        {activeTab === "initiatives" && <InitiativesTab artifacts={artifacts} />}
+        {activeTab === "cadence" && (
+          <CadenceTab
+            cadence={cadence}
+            checkpoints={artifacts.filter((a) => a.kind === "checkpoint")}
+            editField={editField}
+            sendMessage={sendMessage}
+          />
+        )}
+        {activeTab === "initiatives" && (
+          <InitiativesTab
+            artifacts={artifacts}
+            editField={editField}
+            sendMessage={sendMessage}
+          />
+        )}
       </div>
 
       <DetailDrawer
         artifact={drawer}
         open={!!drawer}
         onClose={() => setDrawer(null)}
+        artifacts={artifacts}
+        onEditField={editField}
+        onNavigateArtifact={(a) => setDrawer(a)}
       />
     </div>
   );

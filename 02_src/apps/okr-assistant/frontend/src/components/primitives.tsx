@@ -2,9 +2,14 @@ import {
   type ButtonHTMLAttributes,
   type CSSProperties,
   type InputHTMLAttributes,
+  type KeyboardEvent,
   type ReactNode,
+  type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
   forwardRef,
+  useEffect,
+  useRef,
+  useState,
 } from "react";
 import {
   icons as lucideIcons,
@@ -439,4 +444,379 @@ export function Tabs<V extends string = string>({
       })}
     </div>
   );
+}
+
+/* ------------------------------------------------------------------
+   EditableText — contentEditable with commit on blur / Enter,
+   cancel on Escape. Read-only span when `onChange` is omitted.
+
+   - Enter commits (without Shift). Shift+Enter inserts a newline
+     (only in multiline mode).
+   - Escape reverts to last committed value.
+   - Empty value shows `placeholder` in muted color.
+------------------------------------------------------------------ */
+export interface EditableTextProps {
+  value: string | number;
+  onChange?: (next: string) => void;
+  multiline?: boolean;
+  placeholder?: string;
+  style?: CSSProperties;
+  className?: string;
+  ariaLabel?: string;
+}
+
+export const EditableText = ({
+  value,
+  onChange,
+  multiline = false,
+  placeholder,
+  style,
+  className,
+  ariaLabel,
+}: EditableTextProps) => {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const committedRef = useRef<string>(String(value ?? ""));
+  const [isEmpty, setIsEmpty] = useState<boolean>(
+    () => String(value ?? "").length === 0,
+  );
+
+  // Sync external value → DOM (only when not focused, to avoid stealing caret)
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const active = document.activeElement === el;
+    const next = String(value ?? "");
+    committedRef.current = next;
+    if (!active) {
+      if (el.textContent !== next) el.textContent = next;
+      setIsEmpty(next.length === 0);
+    }
+  }, [value]);
+
+  if (!onChange) {
+    const text = String(value ?? "");
+    return (
+      <span
+        className={className}
+        style={{
+          color: text.length === 0 ? "var(--fg-muted)" : "inherit",
+          whiteSpace: multiline ? "pre-wrap" : "normal",
+          ...style,
+        }}
+      >
+        {text.length === 0 ? placeholder ?? "" : text}
+      </span>
+    );
+  }
+
+  const commit = () => {
+    const el = ref.current;
+    if (!el) return;
+    const next = el.textContent ?? "";
+    if (next !== committedRef.current) {
+      committedRef.current = next;
+      onChange(next);
+    }
+    setIsEmpty(next.length === 0);
+  };
+
+  const cancel = () => {
+    const el = ref.current;
+    if (!el) return;
+    el.textContent = committedRef.current;
+    setIsEmpty(committedRef.current.length === 0);
+    el.blur();
+  };
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Enter") {
+      if (multiline && e.shiftKey) {
+        // Allow newline in multiline mode with Shift+Enter
+        return;
+      }
+      e.preventDefault();
+      (e.currentTarget as HTMLDivElement).blur();
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      cancel();
+    }
+  };
+
+  const handleInput = () => {
+    const el = ref.current;
+    if (!el) return;
+    setIsEmpty((el.textContent ?? "").length === 0);
+  };
+
+  return (
+    <div
+      ref={ref}
+      role="textbox"
+      aria-label={ariaLabel}
+      aria-multiline={multiline}
+      contentEditable
+      suppressContentEditableWarning
+      className={className}
+      onBlur={commit}
+      onInput={handleInput}
+      onKeyDown={handleKeyDown}
+      data-placeholder={placeholder ?? ""}
+      style={{
+        minHeight: multiline ? 44 : 20,
+        padding: "2px 6px",
+        margin: "-2px -6px",
+        borderRadius: 4,
+        outline: "none",
+        whiteSpace: multiline ? "pre-wrap" : "normal",
+        wordBreak: "break-word",
+        cursor: "text",
+        color: isEmpty ? "var(--fg-muted)" : "inherit",
+        ...style,
+      }}
+    >
+      {isEmpty ? placeholder ?? "" : String(value ?? "")}
+    </div>
+  );
+};
+
+/* ------------------------------------------------------------------
+   InlineNumber — compact inline input for numeric values with
+   optional prefix (e.g. "₽", "$") and suffix (e.g. "%").
+
+   Uses text type internally so an empty intermediate value doesn't
+   break state; parses via parseFloat on commit.
+------------------------------------------------------------------ */
+export interface InlineNumberProps {
+  value: number | string;
+  onChange?: (next: number) => void;
+  prefix?: string;
+  suffix?: string;
+  width?: number;
+  placeholder?: string;
+  ariaLabel?: string;
+  style?: CSSProperties;
+}
+
+export const InlineNumber = ({
+  value,
+  onChange,
+  prefix,
+  suffix,
+  width,
+  placeholder,
+  ariaLabel,
+  style,
+}: InlineNumberProps) => {
+  const [draft, setDraft] = useState<string>(() =>
+    value === undefined || value === null ? "" : String(value),
+  );
+
+  useEffect(() => {
+    setDraft(value === undefined || value === null ? "" : String(value));
+  }, [value]);
+
+  const baseStyle: CSSProperties = {
+    fontFamily: "var(--font-mono)",
+    fontVariantNumeric: "tabular-nums lining-nums",
+    fontSize: 13,
+  };
+
+  if (!onChange) {
+    return (
+      <span style={{ ...baseStyle, ...style }}>
+        {prefix ?? ""}
+        {value}
+        {suffix ?? ""}
+      </span>
+    );
+  }
+
+  const commit = () => {
+    const parsed = parseFloat(draft.replace(",", "."));
+    if (!Number.isNaN(parsed)) {
+      onChange(parsed);
+    } else {
+      // Revert draft to previous value if parse failed
+      setDraft(value === undefined || value === null ? "" : String(value));
+    }
+  };
+
+  return (
+    <span
+      style={{
+        display: "inline-flex",
+        alignItems: "baseline",
+        gap: 2,
+        ...baseStyle,
+        ...style,
+      }}
+    >
+      {prefix && <span style={{ color: "var(--fg-3)" }}>{prefix}</span>}
+      <input
+        type="text"
+        aria-label={ariaLabel}
+        value={draft}
+        placeholder={placeholder}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            (e.currentTarget as HTMLInputElement).blur();
+          } else if (e.key === "Escape") {
+            e.preventDefault();
+            setDraft(value === undefined || value === null ? "" : String(value));
+            (e.currentTarget as HTMLInputElement).blur();
+          }
+        }}
+        style={{
+          width: width ?? 88,
+          fontFamily: "inherit",
+          fontSize: "inherit",
+          fontVariantNumeric: "inherit",
+          color: "var(--fg-1)",
+          background: "transparent",
+          border: "1px solid transparent",
+          borderRadius: 4,
+          padding: "1px 4px",
+          textAlign: "right",
+          outline: "none",
+          transition:
+            "background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out)",
+        }}
+      />
+      {suffix && <span style={{ color: "var(--fg-3)" }}>{suffix}</span>}
+    </span>
+  );
+};
+
+/* ------------------------------------------------------------------
+   SelectBase — stylish native <select>
+------------------------------------------------------------------ */
+export interface SelectOption<V extends string = string> {
+  value: V;
+  label: string;
+}
+
+export interface SelectBaseProps<V extends string = string>
+  extends Omit<SelectHTMLAttributes<HTMLSelectElement>, "value" | "onChange"> {
+  value: V;
+  onChange: (next: V) => void;
+  options: SelectOption<V>[];
+  ariaLabel?: string;
+}
+
+export function SelectBase<V extends string = string>({
+  value,
+  onChange,
+  options,
+  ariaLabel,
+  style,
+  ...rest
+}: SelectBaseProps<V>) {
+  return (
+    <select
+      value={value}
+      aria-label={ariaLabel}
+      onChange={(e) => onChange(e.target.value as V)}
+      style={{
+        fontFamily: "inherit",
+        fontSize: 13,
+        padding: "6px 28px 6px 10px",
+        border: "1px solid var(--border-default)",
+        borderRadius: "var(--radius-md)",
+        background: "var(--neutral-50)",
+        color: "var(--fg-1)",
+        outline: "none",
+        cursor: "pointer",
+        appearance: "none",
+        WebkitAppearance: "none",
+        MozAppearance: "none",
+        backgroundImage:
+          "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23565246' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>\")",
+        backgroundRepeat: "no-repeat",
+        backgroundPosition: "right 8px center",
+        backgroundSize: "12px 12px",
+        ...style,
+      }}
+      {...rest}
+    >
+      {options.map((opt) => (
+        <option key={opt.value} value={opt.value}>
+          {opt.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+/* ------------------------------------------------------------------
+   RadioRow — pill-toggle group for choosing one of several options
+------------------------------------------------------------------ */
+export interface RadioRowProps<V extends string = string> {
+  value: V;
+  onChange: (next: V) => void;
+  options: SelectOption<V>[];
+  ariaLabel?: string;
+  style?: CSSProperties;
+}
+
+export function RadioRow<V extends string = string>({
+  value,
+  onChange,
+  options,
+  ariaLabel,
+  style,
+}: RadioRowProps<V>) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label={ariaLabel}
+      style={{ display: "inline-flex", flexWrap: "wrap", gap: 6, ...style }}
+    >
+      {options.map((opt) => {
+        const active = opt.value === value;
+        return (
+          <button
+            key={opt.value}
+            role="radio"
+            aria-checked={active}
+            onClick={() => onChange(opt.value)}
+            style={{
+              padding: "5px 12px",
+              fontSize: 13,
+              fontWeight: 500,
+              fontFamily: "inherit",
+              borderRadius: 999,
+              border: `1px solid ${active ? "var(--primary-500)" : "var(--neutral-200)"}`,
+              background: active ? "var(--primary-50)" : "var(--neutral-50)",
+              color: active ? "var(--primary-700)" : "var(--fg-2)",
+              cursor: "pointer",
+              transition: "all var(--dur-fast) var(--ease-out)",
+              letterSpacing: "-0.005em",
+            }}
+          >
+            {opt.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------
+   initialsOf — compute a two-letter uppercase glyph for an avatar.
+     "Елена Иванова" → "ЕИ"
+     "admin"        → "A"
+     ""             → "?"
+------------------------------------------------------------------ */
+export function initialsOf(displayName: string): string {
+  const trimmed = (displayName ?? "").trim();
+  if (trimmed.length === 0) return "?";
+  const parts = trimmed.split(/\s+/);
+  const first = parts[0] ?? "";
+  const last = parts.length > 1 ? parts[parts.length - 1] ?? "" : "";
+  const a = first.charAt(0);
+  const b = last.charAt(0);
+  return (a + b).toUpperCase();
 }

@@ -44,7 +44,72 @@ export type ArtifactKind =
   | "key_result"
   | "initiative"
   | "cadence"
+  | "checkpoint"
   | "annotation";
+
+export type ArtifactStatus = "draft" | "progress" | "done" | "risk";
+
+export interface ContextData {
+  mission?: string;
+  priorities?: string[];
+  constraints?: string[];
+  stakeholders?: string[];
+}
+
+export interface ObjectiveData {
+  title?: string;
+  description?: string;
+  rationale?: string;
+  owner?: string;
+  priority_link?: string;
+  team?: string;
+  status?: ArtifactStatus;
+  progress?: number; // 0..100
+  deadline?: string;
+}
+
+export type MetricType = "growth" | "achievement" | "share" | "binary";
+
+export interface KeyResultData {
+  formulation?: string;
+  metric_type?: MetricType;
+  baseline?: number | string;
+  target?: number | string;
+  current?: number | string;
+  unit?: string;
+  owner?: string;
+  data_source?: string;
+  is_outcome?: boolean;
+  status?: ArtifactStatus;
+  progress?: number;
+  deadline?: string;
+}
+
+export interface InitiativeData {
+  title?: string;
+  description?: string;
+  owner?: string;
+  due?: string;
+}
+
+export interface CadenceData {
+  frequency?: string;
+  format?: string;
+  participants?: string[];
+  escalation_criteria?: string[];
+}
+
+export interface CheckpointData {
+  when?: string;
+  what?: string;
+  who?: string[];
+  format?: string;
+}
+
+export interface AnnotationData {
+  summary?: string;
+  related_artifact_ids?: string[];
+}
 
 export interface Artifact {
   id: string;
@@ -64,6 +129,7 @@ export interface Message {
   tool_calls?: unknown;
   tool_call_id?: string;
   created_at: string;
+  metadata?: Record<string, unknown>;
 }
 
 export interface ContourDetail {

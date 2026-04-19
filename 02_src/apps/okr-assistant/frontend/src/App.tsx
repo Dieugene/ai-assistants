@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
+import { AppShell } from "@/components/AppShell";
 import { LoginPage } from "@/pages/LoginPage";
 import { ContourListPage } from "@/pages/ContourListPage";
 import { WorkspacePage } from "@/pages/WorkspacePage";
@@ -26,7 +27,9 @@ export default function App() {
         path="/"
         element={
           <ProtectedRoute>
-            <ContourListPage />
+            <AppShell>
+              <ContourListPage />
+            </AppShell>
           </ProtectedRoute>
         }
       />
@@ -34,7 +37,9 @@ export default function App() {
         path="/contours/:id"
         element={
           <ProtectedRoute>
-            <WorkspacePage />
+            <AppShell>
+              <WorkspacePage />
+            </AppShell>
           </ProtectedRoute>
         }
       />

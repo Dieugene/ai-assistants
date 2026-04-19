@@ -27,6 +27,12 @@ export interface ChatPaneProps {
   streaming: boolean;
   onSend: (text: string) => void;
   disabled?: boolean;
+  /** Hint shown inside the typing indicator while the assistant composes. */
+  typingHint?: string;
+  /** If set, show a red error plate with a "Повторить" button. */
+  retryError?: string | null;
+  /** Called when the user clicks "Повторить". */
+  onRetry?: () => void;
 }
 
 export function ChatPane({
@@ -36,6 +42,9 @@ export function ChatPane({
   streaming,
   onSend,
   disabled = false,
+  typingHint = "формулирует ответ…",
+  retryError = null,
+  onRetry,
 }: ChatPaneProps) {
   const [draft, setDraft] = useState<string>("");
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -62,7 +71,9 @@ export function ChatPane({
   };
 
   const visibleMessages = messages.filter(
-    (m) => m.role !== "tool" && m.content.trim().length > 0,
+    (m) =>
+      (m.role === "user" || m.role === "assistant") &&
+      m.content.trim().length > 0,
   );
 
   return (
@@ -100,7 +111,49 @@ export function ChatPane({
           <ToolCallsIndicator toolCalls={toolCalls} />
         )}
         {streaming && !streamingText && toolCalls.length === 0 && (
-          <TypingIndicator hint="формулирует ответ…" />
+          <TypingIndicator hint={typingHint} />
+        )}
+        {retryError && !streaming && (
+          <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
+            <div style={{ width: 28, flexShrink: 0 }} />
+            <div
+              style={{
+                flex: 1,
+                background: "var(--status-risk-bg)",
+                color: "var(--status-risk-fg)",
+                padding: "12px 14px",
+                borderRadius: 10,
+                fontSize: 13.5,
+                lineHeight: "20px",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: 12,
+              }}
+            >
+              <span>Не удалось получить ответ: {retryError}</span>
+              {onRetry && (
+                <button
+                  type="button"
+                  onClick={onRetry}
+                  style={{
+                    background: "transparent",
+                    border: "1px solid var(--status-risk-fg)",
+                    padding: "4px 10px",
+                    borderRadius: 6,
+                    color: "var(--status-risk-fg)",
+                    fontSize: 12.5,
+                    fontFamily: "inherit",
+                    cursor: "pointer",
+                    fontWeight: 500,
+                    flexShrink: 0,
+                  }}
+                >
+                  Повторить
+                </button>
+              )}
+            </div>
+          </div>
         )}
       </div>
 
@@ -126,7 +179,7 @@ export function ChatPane({
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={onKeyDown}
-            placeholder="Напишите сообщение — например, «Расскажу про контекст команды»…"
+            placeholder="Напишите сообщение — например, «сформулируй второй Objective»…"
             rows={1}
             disabled={disabled}
             style={{
