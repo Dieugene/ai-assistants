@@ -60,27 +60,18 @@ export function AppShell({ children }: AppShellProps) {
         }}
       >
         <div
-          role="button"
-          tabIndex={0}
           onClick={() => navigate("/")}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              navigate("/");
-            }
-          }}
           style={{
             display: "flex",
             alignItems: "center",
             gap: 9,
             cursor: "pointer",
-            userSelect: "none",
           }}
         >
           <span
             style={{
-              width: 12,
-              height: 12,
+              width: 10,
+              height: 10,
               background: "var(--primary-500)",
               borderRadius: 2,
             }}
@@ -101,21 +92,27 @@ export function AppShell({ children }: AppShellProps) {
         {user && (
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <Avatar glyph={initialsOf(display)} size={28} tone="neutral" />
-            <span
+            <div
               style={{
-                fontSize: 13,
-                fontWeight: 500,
-                color: "var(--fg-1)",
+                display: "flex",
+                flexDirection: "column",
                 lineHeight: 1.2,
               }}
             >
-              {shortName(display)}
-            </span>
+              <span
+                style={{
+                  fontSize: 13,
+                  fontWeight: 500,
+                  color: "var(--fg-1)",
+                }}
+              >
+                {shortName(display)}
+              </span>
+            </div>
             <button
               type="button"
               onClick={handleLogout}
               title="Выход"
-              aria-label="Выход"
               className="ghost-btn"
               style={{
                 marginLeft: 6,
@@ -125,9 +122,6 @@ export function AppShell({ children }: AppShellProps) {
                 background: "transparent",
                 color: "var(--fg-3)",
                 cursor: "pointer",
-                display: "inline-flex",
-                alignItems: "center",
-                justifyContent: "center",
               }}
             >
               <Icon name="log-out" size={16} />

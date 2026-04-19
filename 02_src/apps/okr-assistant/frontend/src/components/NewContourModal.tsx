@@ -6,11 +6,10 @@ import { useAuth } from "@/hooks/useAuth";
 import { Button, Icon } from "./primitives";
 
 const HORIZON_PRESETS: Array<{ id: string; label: string; value: string }> = [
-  { id: "q1-26", label: "Q1 2026", value: "Q1 2026" },
-  { id: "q2-26", label: "Q2 2026", value: "Q2 2026" },
-  { id: "h1-26", label: "H1 2026", value: "H1 2026" },
-  { id: "y-26", label: "2026", value: "2026" },
-  { id: "custom", label: "Произвольный…", value: "" },
+  { id: "q1-26", label: "Q1 2026 (тек. квартал)", value: "Q1 2026" },
+  { id: "q2-26", label: "Q2 2026 (след. квартал)", value: "Q2 2026" },
+  { id: "2026", label: "2026 (тек. год)", value: "2026" },
+  { id: "custom", label: "Произвольный период…", value: "" },
 ];
 
 export interface NewContourModalProps {

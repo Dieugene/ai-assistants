@@ -1,6 +1,13 @@
-import type { Artifact, ObjectiveData as ObjectiveDataT } from "@/types";
+import type { Artifact, ArtifactStatus, ObjectiveData as ObjectiveDataT } from "@/types";
 import { STATUS_BADGE_MAP, STATUS_LABELS } from "@/data/dictionaries";
 import { Badge, EditableText, Icon } from "./primitives";
+
+const STATUS_CYCLE: ArtifactStatus[] = ["draft", "progress", "done", "risk"];
+function nextStatus(s: ArtifactStatus | undefined): ArtifactStatus {
+  const current: ArtifactStatus = s ?? "progress";
+  const idx = STATUS_CYCLE.indexOf(current);
+  return STATUS_CYCLE[(idx + 1) % STATUS_CYCLE.length] ?? "progress";
+}
 
 // Re-export for components that still import `ObjectiveData` from this module.
 export type ObjectiveData = ObjectiveDataT;
@@ -233,9 +240,32 @@ export function ObjectiveCard({
             marginLeft: "auto",
           }}
         >
-          <Badge status={STATUS_BADGE_MAP[status]}>
-            {STATUS_LABELS[status]}
-          </Badge>
+          {edit ? (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                edit({ status: nextStatus(status) });
+              }}
+              aria-label="Сменить статус"
+              title="Сменить статус"
+              style={{
+                padding: 0,
+                border: "none",
+                background: "transparent",
+                cursor: "pointer",
+                display: "inline-flex",
+              }}
+            >
+              <Badge status={STATUS_BADGE_MAP[status]}>
+                {STATUS_LABELS[status]}
+              </Badge>
+            </button>
+          ) : (
+            <Badge status={STATUS_BADGE_MAP[status]}>
+              {STATUS_LABELS[status]}
+            </Badge>
+          )}
           {(progress !== null || days !== null) && (
             <span
               className="metric"

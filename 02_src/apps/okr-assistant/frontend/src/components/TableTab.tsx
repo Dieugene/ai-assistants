@@ -185,21 +185,7 @@ export function TableTab({
                     </div>
                   </td>
                 </tr>
-                {krs.length === 0 ? (
-                  <tr>
-                    <td
-                      colSpan={7}
-                      style={{
-                        ...td,
-                        fontStyle: "italic",
-                        color: "var(--fg-muted)",
-                      }}
-                    >
-                      KR для этой цели пока не сформулированы.
-                    </td>
-                  </tr>
-                ) : (
-                  krs.map((kr, ki) => {
+                {krs.map((kr, ki) => {
                     const d = kr.data_json as KeyResultData;
                     const isHighlighted = highlightArtifactId === kr.id;
                     const unit = d.unit ?? "";
@@ -346,8 +332,7 @@ export function TableTab({
                         </td>
                       </tr>
                     );
-                  })
-                )}
+                  })}
               </Fragment>
             );
           })}

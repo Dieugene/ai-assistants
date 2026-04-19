@@ -242,7 +242,7 @@ export function CadenceTab({
             const patchCp = (p: Record<string, unknown>): void => {
               void editField?.(cp.id, p);
             };
-            const whenLabel = d.when ?? "контрольная точка";
+            const whenLabel = d.when && d.when.trim().length > 0 ? d.when : "контрольная точка";
             return (
               <div
                 key={cp.id}

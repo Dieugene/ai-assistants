@@ -145,13 +145,14 @@ export function WorkspacePage() {
     !streaming && error ? error.message : null;
 
   return (
-    <div
+    <main
       style={{
         flex: 1,
         display: "flex",
         flexDirection: "column",
         minHeight: 0,
         background: "var(--bg-app)",
+        position: "relative",
       }}
     >
       {/* Contour header */}
@@ -327,6 +328,6 @@ export function WorkspacePage() {
         onClose={() => setExportOpen(false)}
         contour={contour}
       />
-    </div>
+    </main>
   );
 }

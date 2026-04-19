@@ -131,7 +131,7 @@ export function ChatPane({
                 gap: 12,
               }}
             >
-              <span>Не удалось получить ответ: {retryError}</span>
+              <span>Не удалось получить ответ от ассистента — {retryError}.</span>
               {onRetry && (
                 <button
                   type="button"

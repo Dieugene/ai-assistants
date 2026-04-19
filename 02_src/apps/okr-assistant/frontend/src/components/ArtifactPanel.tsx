@@ -68,7 +68,6 @@ export function ArtifactPanel({
           padding: "0 20px",
           display: "flex",
           gap: 2,
-          flexWrap: "wrap",
         }}
       >
         {TAB_DEFS.map((t) => {

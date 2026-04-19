@@ -1,6 +1,13 @@
-import type { Artifact, KeyResultData as KeyResultDataT } from "@/types";
+import type { Artifact, ArtifactStatus, KeyResultData as KeyResultDataT } from "@/types";
 import { STATUS_BADGE_MAP, STATUS_LABELS } from "@/data/dictionaries";
 import { Avatar, Badge, EditableText, InlineNumber, initialsOf } from "./primitives";
+
+const STATUS_CYCLE: ArtifactStatus[] = ["draft", "progress", "done", "risk"];
+function nextStatus(s: ArtifactStatus | undefined): ArtifactStatus {
+  const current: ArtifactStatus = s ?? "progress";
+  const idx = STATUS_CYCLE.indexOf(current);
+  return STATUS_CYCLE[(idx + 1) % STATUS_CYCLE.length] ?? "progress";
+}
 
 // Re-export so existing modules still resolve `./KeyResultCard`.`KeyResultData`.
 export type KeyResultData = KeyResultDataT;
@@ -79,29 +86,9 @@ export function KeyResultCard({
           fontWeight: 600,
           gridColumn: "1/-1",
           marginBottom: -2,
-          display: "flex",
-          gap: 8,
-          alignItems: "center",
         }}
       >
-        <span>Key Result{code ? ` · ${code}` : ""}</span>
-        {isInitiative && (
-          <span
-            style={{
-              textTransform: "none",
-              letterSpacing: 0,
-              fontWeight: 500,
-              fontSize: 11,
-              padding: "1px 6px",
-              borderRadius: 999,
-              border: "1px solid var(--neutral-200)",
-              color: "var(--fg-3)",
-              background: "transparent",
-            }}
-          >
-            initiative
-          </span>
-        )}
+        Key Result{code ? ` · ${code}` : ""}
       </div>
 
       {/* Formulation */}
@@ -118,11 +105,56 @@ export function KeyResultCard({
         }}
       />
 
-      {/* Status badge */}
-      <div style={{ justifySelf: "end" }}>
-        <Badge status={STATUS_BADGE_MAP[status]}>
-          {STATUS_LABELS[status]}
-        </Badge>
+      {/* Status badge (+ optional initiative outline chip) */}
+      <div
+        style={{
+          justifySelf: "end",
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 8,
+        }}
+      >
+        {isInitiative && (
+          <span
+            style={{
+              fontWeight: 500,
+              fontSize: 11,
+              padding: "1px 8px",
+              borderRadius: 999,
+              border: "1px solid var(--neutral-200)",
+              color: "var(--fg-3)",
+              background: "transparent",
+            }}
+          >
+            initiative
+          </span>
+        )}
+        {edit ? (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              edit({ status: nextStatus(status) });
+            }}
+            aria-label="Сменить статус"
+            title="Сменить статус"
+            style={{
+              padding: 0,
+              border: "none",
+              background: "transparent",
+              cursor: "pointer",
+              display: "inline-flex",
+            }}
+          >
+            <Badge status={STATUS_BADGE_MAP[status]}>
+              {STATUS_LABELS[status]}
+            </Badge>
+          </button>
+        ) : (
+          <Badge status={STATUS_BADGE_MAP[status]}>
+            {STATUS_LABELS[status]}
+          </Badge>
+        )}
       </div>
 
       {/* Metric trio */}
@@ -185,7 +217,7 @@ export function KeyResultCard({
             height: "100%",
             background: progressColor(status),
             borderRadius: 2,
-            width: `${Math.max(2, progress)}%`,
+            width: `${Math.min(100, Math.max(4, progress))}%`,
             transition: "width var(--dur-slow) var(--ease-out)",
           }}
         />

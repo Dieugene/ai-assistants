@@ -651,7 +651,7 @@ export const InlineNumber = ({
         ...style,
       }}
     >
-      {prefix && <span style={{ color: "var(--fg-3)" }}>{prefix}</span>}
+      {prefix && <span style={{ color: "var(--fg-muted)" }}>{prefix}</span>}
       <input
         type="text"
         aria-label={ariaLabel}
@@ -670,7 +670,8 @@ export const InlineNumber = ({
           }
         }}
         style={{
-          width: width ?? 88,
+          width: width ?? "100%",
+          minWidth: 0,
           fontFamily: "inherit",
           fontSize: "inherit",
           fontVariantNumeric: "inherit",
@@ -685,7 +686,7 @@ export const InlineNumber = ({
             "background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out)",
         }}
       />
-      {suffix && <span style={{ color: "var(--fg-3)" }}>{suffix}</span>}
+      {suffix && <span style={{ color: "var(--fg-muted)" }}>{suffix}</span>}
     </span>
   );
 };

@@ -265,17 +265,10 @@ function ContourCard({ contour, onOpen }: ContourCardProps) {
       >
         <span>
           {contour.objectives_count}{" "}
-          {plural(
-            contour.objectives_count,
-            "цель",
-            "цели",
-            "целей",
-          )}{" "}
-          · {contour.key_results_count} KR
+          {plural(contour.objectives_count, "цель", "цели", "целей")} ·{" "}
+          {contour.key_results_count} KR
         </span>
-        <span style={{ fontSize: 12.5, color: "var(--fg-3)" }}>
-          {formatRelative(contour.updated_at)}
-        </span>
+        <span>{formatRelative(contour.updated_at)}</span>
       </div>
     </div>
   );

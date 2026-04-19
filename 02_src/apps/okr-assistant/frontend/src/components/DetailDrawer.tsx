@@ -407,7 +407,7 @@ function KeyResultBody({
             alignItems: "baseline",
           }}
         >
-          <StatCell label="Baseline">
+          <StatCell label="BASELINE">
             <InlineNumber
               value={data.baseline ?? ""}
               prefix={unit || undefined}
@@ -419,7 +419,7 @@ function KeyResultBody({
               style={{ fontSize: 16 }}
             />
           </StatCell>
-          <StatCell label="Current">
+          <StatCell label="ТЕКУЩЕЕ">
             <InlineNumber
               value={data.current ?? ""}
               prefix={unit || undefined}
@@ -431,7 +431,7 @@ function KeyResultBody({
               style={{ fontSize: 16 }}
             />
           </StatCell>
-          <StatCell label="Target">
+          <StatCell label="ЦЕЛЬ">
             <InlineNumber
               value={data.target ?? ""}
               prefix={unit || undefined}

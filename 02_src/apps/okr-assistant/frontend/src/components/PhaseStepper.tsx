@@ -52,7 +52,7 @@ export function PhaseStepper({
               type="button"
               onClick={() => onPhaseClick?.(p.value)}
               className="step-btn"
-              title={`Фаза: ${p.label} — ${p.description}`}
+              title={`Фаза: ${p.label}`}
               style={{
                 display: "flex",
                 alignItems: "center",
@@ -61,7 +61,7 @@ export function PhaseStepper({
                 borderRadius: 6,
                 background: bg,
                 border: "none",
-                cursor: onPhaseClick ? "pointer" : "default",
+                cursor: "pointer",
                 fontFamily: "inherit",
                 transition: "background var(--dur-fast) var(--ease-out)",
               }}
