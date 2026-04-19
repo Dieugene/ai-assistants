@@ -1,0 +1,238 @@
+/* ============================================================
+   Cadence — OKR Assistant
+   Design tokens: color + type + space + radius + shadow + motion
+   ============================================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+:root {
+  /* ----------------------------------------------------------
+     COLOR — PRIMARY (grass green: growth, progress)
+     Recommended per brief. Used for: primary actions,
+     focus rings, active tab, progress, accent strip on Objectives.
+     ---------------------------------------------------------- */
+  --primary-50:  #EEF7EC;   /* tinted background */
+  --primary-100: #D6ECD0;   /* hover surface */
+  --primary-200: #B2DAA7;   /* light borders */
+  --primary-300: #7FBE71;   /* ghost accent */
+  --primary-500: #3E8E42;   /* BASE — buttons, links, focus ring */
+  --primary-600: #2F7834;   /* hover */
+  --primary-700: #246029;   /* active / pressed */
+  --primary-900: #14361A;   /* primary-on-light text */
+
+  /* ----------------------------------------------------------
+     COLOR — SECONDARY (warm terracotta)
+     Used for: differentiating artifact types, secondary actions,
+     calls for attention that must NOT conflict with primary green.
+     Lower saturation than primary; it never competes.
+     ---------------------------------------------------------- */
+  --secondary-50:  #FAF1EC;
+  --secondary-100: #F1DDD0;
+  --secondary-300: #D49B7D;
+  --secondary-500: #B36B4A;   /* BASE */
+  --secondary-700: #7E4A31;
+  --secondary-900: #3E2416;
+
+  /* ----------------------------------------------------------
+     COLOR — NEUTRAL (slightly warm, never cold-corporate)
+     10-step scale. Base is warm off-white; text is almost-black
+     with a whisper of warmth to avoid "office gray".
+     ---------------------------------------------------------- */
+  --neutral-0:   #FFFFFF;   /* pure white — modals, elevated */
+  --neutral-25:  #FBFAF7;   /* app background */
+  --neutral-50:  #F6F4EF;   /* secondary surface (card "flat") */
+  --neutral-100: #EEEBE3;   /* divider-surface */
+  --neutral-200: #E1DDD3;   /* borders */
+  --neutral-300: #C9C4B6;   /* disabled border */
+  --neutral-400: #9E9A8C;   /* placeholder / metadata */
+  --neutral-500: #7A7668;   /* tertiary text */
+  --neutral-600: #565246;   /* secondary text */
+  --neutral-800: #2B2820;   /* body text */
+  --neutral-900: #16140E;   /* headline text */
+
+  /* ----------------------------------------------------------
+     COLOR — STATUS (muted; won't fight the primary green)
+     Four states for KR / phase / contour: draft, in-progress,
+     done, risk. Each has a tinted surface + readable text.
+     ---------------------------------------------------------- */
+  --status-draft-bg:    #ECEAE4;
+  --status-draft-fg:    #565246;
+  --status-progress-bg: #FAF0D2;
+  --status-progress-fg: #7A5A14;
+  --status-done-bg:     #DCECD6;
+  --status-done-fg:     #2F7834;
+  --status-risk-bg:     #F6DCD5;
+  --status-risk-fg:     #943821;
+
+  /* ----------------------------------------------------------
+     SEMANTIC COLOR — role-based tokens
+     Prefer these in components. Never hardcode a scale step
+     unless you are inside a token definition.
+     ---------------------------------------------------------- */
+  --bg-app:         var(--neutral-25);   /* workspace body */
+  --bg-surface:     var(--neutral-0);    /* modals, popovers */
+  --bg-card:        var(--neutral-50);   /* flat cards on app bg */
+  --bg-card-hover:  var(--neutral-100);  /* card hover */
+  --bg-tinted:      var(--primary-50);   /* assistant message bg */
+  --bg-subtle:      var(--neutral-100);  /* user message bg */
+
+  --fg-1:           var(--neutral-900);  /* headings */
+  --fg-2:           var(--neutral-800);  /* body */
+  --fg-3:           var(--neutral-600);  /* secondary */
+  --fg-4:           var(--neutral-500);  /* tertiary */
+  --fg-muted:       var(--neutral-400);  /* metadata, placeholder */
+  --fg-on-primary:  var(--neutral-0);
+  --fg-accent:      var(--primary-700);
+  --fg-accent-2:    var(--secondary-700);
+
+  --border-default: var(--neutral-200);
+  --border-strong:  var(--neutral-300);
+  --border-focus:   var(--primary-500);
+
+  /* ----------------------------------------------------------
+     TYPOGRAPHY
+     One humanist sans: Inter (Cyrillic-complete).
+     Inter Tight for headline density; JetBrains Mono for metrics.
+     ---------------------------------------------------------- */
+  --font-sans:    'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Inter Tight', 'Inter', system-ui, sans-serif;
+  --font-mono:    'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Tabular digits for metrics — critical for KR baseline/target alignment */
+  --font-feature-tabular: 'tnum' 1, 'lnum' 1, 'cv11' 1;
+
+  /* Type scale — stepped, not fluid. 7 roles. */
+  --text-hero:         34px;   --lh-hero:         40px;   --tracking-hero:      -0.02em;
+  --text-h1:           26px;   --lh-h1:           32px;   --tracking-h1:        -0.015em;
+  --text-h2:           20px;   --lh-h2:           28px;   --tracking-h2:        -0.01em;
+  --text-h3:           17px;   --lh-h3:           24px;   --tracking-h3:        -0.005em;
+  --text-body:         15px;   --lh-body:         24px;   --tracking-body:       0;
+  --text-body-small:   14px;   --lh-body-small:   20px;   --tracking-body-small: 0;
+  --text-caption:      12px;   --lh-caption:      16px;   --tracking-caption:    0.01em;
+
+  --weight-regular:  400;
+  --weight-medium:   500;
+  --weight-semibold: 600;
+  --weight-bold:     700;
+
+  /* ----------------------------------------------------------
+     SPACING — 8px base grid (with 4px sub-step)
+     ---------------------------------------------------------- */
+  --space-xs:   4px;
+  --space-sm:   8px;
+  --space-md:   16px;
+  --space-lg:   24px;
+  --space-xl:   40px;
+  --space-2xl:  64px;
+  --space-3xl:  96px;
+
+  /* ----------------------------------------------------------
+     RADIUS
+     ---------------------------------------------------------- */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;    /* buttons, inputs, chips */
+  --radius-lg: 12px;   /* cards */
+  --radius-xl: 16px;   /* modals */
+  --radius-full: 999px;
+
+  /* ----------------------------------------------------------
+     SHADOW — used sparingly; flat cards preferred
+     ---------------------------------------------------------- */
+  --shadow-none:   none;
+  --shadow-xs:     0 1px 2px 0 rgba(22, 20, 14, 0.04);
+  --shadow-sm:     0 2px 6px -1px rgba(22, 20, 14, 0.06), 0 1px 2px 0 rgba(22, 20, 14, 0.04);
+  --shadow-md:     0 8px 20px -6px rgba(22, 20, 14, 0.10), 0 2px 6px -2px rgba(22, 20, 14, 0.05);
+  --shadow-lg:     0 24px 48px -12px rgba(22, 20, 14, 0.18);
+  --shadow-focus:  0 0 0 3px rgba(62, 142, 66, 0.22);
+
+  /* ----------------------------------------------------------
+     MOTION
+     ---------------------------------------------------------- */
+  --ease-out:     cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in-out:  cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-fast:     150ms;
+  --dur-med:      250ms;
+  --dur-slow:     400ms;
+
+  /* ----------------------------------------------------------
+     LAYOUT
+     ---------------------------------------------------------- */
+  --z-base:    1;
+  --z-nav:     10;
+  --z-popover: 100;
+  --z-modal:   1000;
+  --z-toast:   2000;
+}
+
+/* ============================================================
+   SEMANTIC ELEMENT DEFAULTS
+   Use these directly in JSX/HTML; no need to re-declare type.
+   ============================================================ */
+html, body {
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+  line-height: var(--lh-body);
+  color: var(--fg-2);
+  background: var(--bg-app);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1, .h1 {
+  font-family: var(--font-display);
+  font-size: var(--text-hero);
+  line-height: var(--lh-hero);
+  letter-spacing: var(--tracking-hero);
+  font-weight: var(--weight-semibold);
+  color: var(--fg-1);
+  margin: 0;
+}
+h2, .h2 {
+  font-family: var(--font-display);
+  font-size: var(--text-h1);
+  line-height: var(--lh-h1);
+  letter-spacing: var(--tracking-h1);
+  font-weight: var(--weight-semibold);
+  color: var(--fg-1);
+  margin: 0;
+}
+h3, .h3 {
+  font-size: var(--text-h2);
+  line-height: var(--lh-h2);
+  letter-spacing: var(--tracking-h2);
+  font-weight: var(--weight-semibold);
+  color: var(--fg-1);
+  margin: 0;
+}
+h4, .h4 {
+  font-size: var(--text-h3);
+  line-height: var(--lh-h3);
+  letter-spacing: var(--tracking-h3);
+  font-weight: var(--weight-semibold);
+  color: var(--fg-1);
+  margin: 0;
+}
+p, .body { font-size: var(--text-body); line-height: var(--lh-body); margin: 0; }
+.body-small { font-size: var(--text-body-small); line-height: var(--lh-body-small); }
+.caption {
+  font-size: var(--text-caption);
+  line-height: var(--lh-caption);
+  letter-spacing: var(--tracking-caption);
+  color: var(--fg-3);
+}
+.metric, .tabular {
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: var(--font-feature-tabular);
+}
+code, kbd, .mono {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
+
+/* Focus ring — obligatory on all interactive elements */
+:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+  border-radius: var(--radius-sm);
+}

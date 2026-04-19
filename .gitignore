@@ -12,6 +12,9 @@
 # Project data and logs (generated during work)
 01_projects/*/03_data/
 01_projects/*/04_logs/
+# projects with design directory shift numbering by one
+01_projects/*/04_data/
+01_projects/*/05_logs/
 
 # Node.js
 node_modules/
@@ -19,6 +22,12 @@ dist/
 build/
 .turbo/
 .next/
+
+# TypeScript incremental build cache
+*.tsbuildinfo
+
+# Runtime data produced by app backends (SQLite, generated exports)
+02_src/apps/*/backend/data/
 
 # Environment
 .env

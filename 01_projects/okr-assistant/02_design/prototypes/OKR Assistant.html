@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>Cadence — OKR-ассистент</title>
+  <meta name="viewport" content="width=1280">
+  <link rel="stylesheet" href="design-system/colors_and_type.css">
+  <style>
+    html, body, #root { height: 100%; margin: 0; background: var(--bg-app); }
+    *, *::before, *::after { box-sizing: border-box; }
+
+    button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, [tabindex]:focus-visible {
+      outline: none; box-shadow: var(--shadow-focus);
+    }
+    input:focus, textarea:focus, select:focus { border-color: var(--primary-500) !important; box-shadow: var(--shadow-focus) !important; }
+    .list-card:hover { background: var(--bg-card-hover) !important; }
+    .nav-link:hover { color: var(--fg-1) !important; }
+    .ghost-btn:hover { background: var(--neutral-100) !important; }
+    .tab-dot-anim { animation: dotPulse 1.6s var(--ease-in-out) infinite; }
+
+    /* Motion */
+    @keyframes pulse   { 0%, 100% { opacity: 0.35; transform: scaleX(0.6); } 50% { opacity: 1; transform: scaleX(1); } }
+    @keyframes dotPulse{ 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+    @keyframes fadeIn  { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes slideUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes slideInRight { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: translateX(0); } }
+    @keyframes glow {
+      0%   { box-shadow: 0 0 0 0 rgba(62,142,66,0);   background: var(--bg-card); }
+      25%  { box-shadow: 0 0 0 4px rgba(62,142,66,0.32); background: var(--primary-50); }
+      100% { box-shadow: 0 0 0 0 rgba(62,142,66,0);   background: var(--bg-card); }
+    }
+    .highlight-once { animation: glow 1.8s var(--ease-out) 1; }
+    .slide-up { animation: slideUp var(--dur-med) var(--ease-out); }
+
+    /* Scrollbar — muted, warm */
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-thumb { background: var(--neutral-200); border-radius: 5px; border: 2px solid var(--bg-app); }
+    ::-webkit-scrollbar-thumb:hover { background: var(--neutral-300); }
+
+    /* Inline-editable text */
+    [contenteditable="true"]:focus {
+      outline: none;
+      background: var(--primary-50);
+      box-shadow: 0 0 0 2px var(--primary-200);
+      border-radius: 4px;
+    }
+
+    /* Phase stepper — clickable steps */
+    .step-btn:hover .step-label { color: var(--fg-1) !important; }
+  </style>
+
+  <script src="https://unpkg.com/lucide@0.453.0/dist/umd/lucide.min.js"></script>
+  <script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel" data-presets="react" src="components/primitives.jsx"></script>
+  <script type="text/babel" data-presets="react" src="components/ObjectiveCard.jsx"></script>
+  <script type="text/babel" data-presets="react" src="components/KeyResultCard.jsx"></script>
+  <script type="text/babel" data-presets="react" src="components/ChatPane.jsx"></script>
+
+  <script type="text/babel" data-presets="react" src="components/PhaseStepper.jsx"></script>
+  <script type="text/babel" data-presets="react" src="components/ContextTab.jsx"></script>
+  <script type="text/babel" data-presets="react" src="components/TreeTab.jsx"></script>
+  <script type="text/babel" data-presets="react" src="components/TableTab.jsx"></script>
+  <script type="text/babel" data-presets="react" src="components/CadenceTab.jsx"></script>
+  <script type="text/babel" data-presets="react" src="components/InitiativesTab.jsx"></script>
+  <script type="text/babel" data-presets="react" src="components/DetailDrawer.jsx"></script>
+  <script type="text/babel" data-presets="react" src="components/ArtifactPanel.jsx"></script>
+  <script type="text/babel" data-presets="react" src="components/NewContourModal.jsx"></script>
+  <script type="text/babel" data-presets="react" src="components/ExportModal.jsx"></script>
+
+  <script type="text/babel" data-presets="react" src="screens/Login.jsx"></script>
+  <script type="text/babel" data-presets="react" src="screens/ContourList.jsx"></script>
+  <script type="text/babel" data-presets="react" src="screens/Workspace.jsx"></script>
+
+  <script type="text/babel" data-presets="react" src="data/seed.jsx"></script>
+  <script type="text/babel" data-presets="react" src="components/TweaksPanel.jsx"></script>
+  <script type="text/babel" data-presets="react" src="app.jsx"></script>
+</body>
+</html>
