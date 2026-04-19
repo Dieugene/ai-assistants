@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.chat import router as chat_router
 from app.api.domains import router as domains_router
+from app.api.shell import router as shell_router
 from app.settings import settings
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -23,6 +24,7 @@ app.add_middleware(
 
 app.include_router(domains_router)
 app.include_router(chat_router)
+app.include_router(shell_router)
 
 
 @app.get("/healthz")
