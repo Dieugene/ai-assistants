@@ -9,7 +9,7 @@ _CONFIG = _BACKEND_DIR / "cowork.config.json"
 def test_config_loads():
     cfg = load_config(_CONFIG)
     assert isinstance(cfg, CoworkConfig)
-    assert len(cfg.domains) >= 7
+    assert len(cfg.domains) == 9
     assert cfg.workspaces == ["D:\\_workspace"]
 
 
@@ -23,7 +23,7 @@ def test_ai_assistants_has_children():
     cfg = load_config(_CONFIG)
     ai = next(d for d in cfg.domains if d.id == "ai-assistants")
     assert ai.kind == "group"
-    assert len(ai.children) >= 3
+    assert len(ai.children) == 4
     assert all(ch.id for ch in ai.children)
 
 

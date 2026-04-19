@@ -28,13 +28,6 @@ class SubDomain(BaseModel):
     github: str | None = None
 
 
-class CommItem(BaseModel):
-    channel: str
-    who: str
-    gist: str
-    match: str
-
-
 class Domain(BaseModel):
     id: str
     kind: str  # 'global' | 'group' | 'project' | 'sketch'
