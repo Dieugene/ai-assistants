@@ -1,39 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChatMessage } from '@/types/domain';
-import { streamChat } from '@/api/client';
-
-const KEY = (id: string) => `cowork.chat.${id}`;
-
-function loadHistory(id: string): ChatMessage[] {
-  try {
-    const raw = localStorage.getItem(KEY(id));
-    if (!raw) return [];
-    return JSON.parse(raw);
-  } catch {
-    return [];
-  }
-}
-
-function saveHistory(id: string, msgs: ChatMessage[]) {
-  try {
-    localStorage.setItem(KEY(id), JSON.stringify(msgs));
-  } catch {
-    // quota / storage disabled — silently ignore
-  }
-}
+import { fetchHistory, streamChat } from '@/api/client';
 
 export function useDomainChat(domainId: string) {
-  const [messages, setMessages] = useState<ChatMessage[]>(() => loadHistory(domainId));
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [streaming, setStreaming] = useState(false);
   const cancelRef = useRef<(() => void) | null>(null);
 
+  // load history from disk on mount / domainId change
   useEffect(() => {
-    setMessages(loadHistory(domainId));
+    let alive = true;
+    fetchHistory(domainId)
+      .then((h) => {
+        if (alive) setMessages(h);
+      })
+      .catch(() => {
+        if (alive) setMessages([]);
+      });
+    return () => {
+      alive = false;
+    };
   }, [domainId]);
-
-  useEffect(() => {
-    saveHistory(domainId, messages);
-  }, [domainId, messages]);
 
   const send = useCallback(
     (text: string) => {

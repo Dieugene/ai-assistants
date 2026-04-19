@@ -8,6 +8,12 @@ export async function fetchDomains(): Promise<Domain[]> {
   return r.json();
 }
 
+export async function fetchHistory(domainId: string): Promise<ChatMessage[]> {
+  const r = await fetch(`${BASE}/api/chat/${encodeURIComponent(domainId)}/history`);
+  if (!r.ok) throw new Error(`GET /api/chat/${domainId}/history failed: ${r.status}`);
+  return r.json();
+}
+
 export async function openFolder(path: string): Promise<void> {
   const r = await fetch(`${BASE}/api/shell/open-folder`, {
     method: 'POST',
