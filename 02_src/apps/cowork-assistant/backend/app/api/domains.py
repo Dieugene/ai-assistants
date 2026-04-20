@@ -1,17 +1,20 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+from pathlib import Path
 
-from app.services.config_loader import CoworkConfig, Domain, load_config
+from fastapi import APIRouter
+
+from app.services.manifest import Domain
+from app.services.registry import list_domains
 from app.settings import settings
 
 router = APIRouter(prefix="/api", tags=["domains"])
 
 
-def get_config() -> CoworkConfig:
-    return load_config(settings.CONFIG_PATH)
+def get_domains() -> list[Domain]:
+    return list_domains(Path(settings.APP_DATA_DIR), settings.WORKSPACE_ROOTS)
 
 
 @router.get("/domains", response_model=list[Domain])
-def list_domains(cfg: CoworkConfig = Depends(get_config)) -> list[Domain]:
-    return cfg.domains
+def list_domains_endpoint() -> list[Domain]:
+    return get_domains()

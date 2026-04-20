@@ -5,14 +5,14 @@ import logging
 from pathlib import Path
 from typing import AsyncGenerator
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
-from app.api.domains import get_config
+from app.api.domains import get_domains
 from app.services.chat import stream_domain_chat
-from app.services.config_loader import CoworkConfig, Domain
 from app.services.dialogues import append_message, read_history, resolve_dialogue_path
+from app.services.manifest import Domain
 from app.settings import settings
 
 logger = logging.getLogger(__name__)
@@ -21,7 +21,7 @@ router = APIRouter(prefix="/api/chat", tags=["chat"])
 
 
 class ChatMessage(BaseModel):
-    role: str  # 'user' | 'assistant'
+    role: str
     text: str
 
 
@@ -29,8 +29,8 @@ class ChatRequest(BaseModel):
     messages: list[ChatMessage]
 
 
-def find_domain(domain_id: str, cfg: CoworkConfig) -> Domain:
-    for d in cfg.domains:
+def find_domain(domain_id: str) -> Domain:
+    for d in get_domains():
         if d.id == domain_id:
             return d
     raise HTTPException(status_code=404, detail=f"Domain '{domain_id}' not found")
@@ -45,7 +45,6 @@ async def sse_stream(
     messages: list[ChatMessage],
     dlg_path: Path,
 ) -> AsyncGenerator[bytes, None]:
-    # 1) persist the latest user message before streaming starts
     last_user = next((m for m in reversed(messages) if m.role == "user"), None)
     if last_user:
         try:
@@ -66,7 +65,6 @@ async def sse_stream(
             payload = json.dumps(chunk, ensure_ascii=False)
             yield f"event: {event_type}\ndata: {payload}\n\n".encode("utf-8")
     finally:
-        # 2) persist assistant message on any exit (done, error, client-disconnect)
         final_text = accumulated
         if error_message:
             prefix = (accumulated + "\n\n") if accumulated else ""
@@ -79,12 +77,8 @@ async def sse_stream(
 
 
 @router.post("/{domain_id}")
-async def chat(
-    domain_id: str,
-    req: ChatRequest,
-    cfg: CoworkConfig = Depends(get_config),
-):
-    domain = find_domain(domain_id, cfg)
+async def chat(domain_id: str, req: ChatRequest):
+    domain = find_domain(domain_id)
     dlg_path = dialogue_path_for(domain)
     return StreamingResponse(
         sse_stream(domain, req.messages, dlg_path),
@@ -94,9 +88,6 @@ async def chat(
 
 
 @router.get("/{domain_id}/history")
-def chat_history(
-    domain_id: str,
-    cfg: CoworkConfig = Depends(get_config),
-) -> list[dict]:
-    domain = find_domain(domain_id, cfg)
+def chat_history(domain_id: str) -> list[dict]:
+    domain = find_domain(domain_id)
     return read_history(dialogue_path_for(domain))

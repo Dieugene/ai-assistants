@@ -5,19 +5,17 @@ import subprocess
 import sys
 from pathlib import Path
 
-from app.services.config_loader import CoworkConfig
-
 
 class UnsafePathError(ValueError):
     pass
 
 
-def assert_path_allowed(path: str, cfg: CoworkConfig) -> Path:
+def assert_path_allowed(path: str, workspace_roots: list[str]) -> Path:
     """
     Raise UnsafePathError if the path:
       - does not exist
       - is not a directory
-      - is not a descendant of any of cfg.workspaces
+      - is not a descendant of any of workspace_roots
     Returns the resolved Path.
     """
     p = Path(path).resolve()
@@ -25,7 +23,7 @@ def assert_path_allowed(path: str, cfg: CoworkConfig) -> Path:
         raise UnsafePathError(f"Path does not exist: {p}")
     if not p.is_dir():
         raise UnsafePathError(f"Path is not a directory: {p}")
-    roots = [Path(w).resolve() for w in cfg.workspaces]
+    roots = [Path(w).resolve() for w in workspace_roots]
     if not any(_is_relative_to(p, r) for r in roots):
         raise UnsafePathError(f"Path is outside of configured workspaces: {p}")
     return p
