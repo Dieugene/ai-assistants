@@ -4,7 +4,7 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
-from app.services.config_loader import Domain
+from app.services.manifest import Domain
 
 _HEADER_RE = re.compile(r"^##\s+(user|assistant)\s+·\s+(\S+)\s*$")
 _FRONTMATTER_FENCE = "---"

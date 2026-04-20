@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import AsyncGenerator
 
-from app.services.config_loader import Domain
+from app.services.manifest import Domain
 from app.services.llm import stream_chat
 
 

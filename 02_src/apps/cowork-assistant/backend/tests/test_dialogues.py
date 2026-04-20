@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from app.services.config_loader import Domain, FolderChip
+from app.services.manifest import Domain, FolderChip
 from app.services.dialogues import append_message, read_history, resolve_dialogue_path
 
 

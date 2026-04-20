@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     APP_DATA_DIR: str = str(
         Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming")) / "cowork-assistant"
     )
+    WORKSPACE_ROOTS: list[str] = ["D:\\_workspace"]
 
 
 settings = Settings()
