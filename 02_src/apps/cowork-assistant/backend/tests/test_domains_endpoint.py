@@ -60,3 +60,58 @@ def test_empty_registry(client: TestClient, seed_registry):
     r = client.get("/api/domains")
     assert r.status_code == 200
     assert r.json() == []
+
+
+def test_delete_config_only_domain(client, seed_registry):
+    seed_registry([
+        Domain(id="doomed", kind="global", name="doomed", order=10),
+    ])
+    # sanity: exists before
+    r = client.get("/api/domains")
+    assert any(d["id"] == "doomed" for d in r.json())
+    # delete
+    r = client.delete("/api/domains/doomed")
+    assert r.status_code == 200
+    assert r.json() == {"ok": True}
+    # now gone
+    r = client.get("/api/domains")
+    assert not any(d["id"] == "doomed" for d in r.json())
+
+
+def test_delete_nonexistent_404(client, seed_registry):
+    seed_registry([
+        Domain(id="global-assistant", kind="global", name="Global Assistant", order=10),
+    ])
+    r = client.delete("/api/domains/nope")
+    assert r.status_code == 404
+
+
+def test_delete_folder_attached_keeps_user_content(client, seed_registry, tmp_path: Path):
+    """CRITICAL safety test: deleting a domain removes ONLY the manifest, never anything
+    else inside the primary folder. The user's files are sacred."""
+    ws = tmp_path / "workspace"
+    ws.mkdir(exist_ok=True)
+    proj = ws / "proj"
+    proj.mkdir()
+    # simulate real user content inside the project folder
+    (proj / "README.md").write_text("critical user content", encoding="utf-8")
+    (proj / "src").mkdir()
+    (proj / "src" / "main.py").write_text("print('hello')", encoding="utf-8")
+
+    seed_registry([
+        Domain(id="proj", kind="project", name="proj", order=10,
+               paths=[FolderChip(label=str(proj), path=str(proj), kind="code")]),
+    ])
+
+    # act: delete the domain
+    r = client.delete("/api/domains/proj")
+    assert r.status_code == 200
+
+    # assert: manifest gone, but USER CONTENT UNTOUCHED
+    assert not (proj / ".cowork" / "manifest.json").exists()
+    assert (proj / "README.md").read_text(encoding="utf-8") == "critical user content"
+    assert (proj / "src" / "main.py").read_text(encoding="utf-8") == "print('hello')"
+    # the project folder itself must still be there
+    assert proj.exists() and proj.is_dir()
+    # the src subfolder still there
+    assert (proj / "src").exists() and (proj / "src").is_dir()
