@@ -4,12 +4,12 @@
 
 ## Dev
 
-Backend (localhost:8000):
+Backend (localhost:8742):
 ```
-cd backend && venv/Scripts/python.exe -m uvicorn app.main:app --reload
+cd backend && venv/Scripts/python.exe -m uvicorn app.main:app --reload --port 8742
 ```
 
-Frontend (localhost:5173):
+Frontend (localhost:8743):
 ```
 cd frontend && npm run dev
 ```

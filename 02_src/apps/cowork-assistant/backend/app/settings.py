@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     ZAI_MODEL: str = "glm-5.1"
     ZAI_MODEL_FALLBACK: str = "glm-4.7"
     CONFIG_PATH: str = str(_BACKEND_DIR / "cowork.config.json")
-    CORS_ORIGIN: str = "http://localhost:5173"
+    CORS_ORIGIN: str = "http://localhost:8743"
     APP_DATA_DIR: str = str(
         Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming")) / "cowork-assistant"
     )
