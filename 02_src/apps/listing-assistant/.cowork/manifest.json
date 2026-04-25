@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "id": "listing-assistant",
+  "kind": "project",
+  "name": "listing-assistant",
+  "continuity": "Скелет поверх assistant-core. Ждёт пока в deep-research-listing устаканится интерфейс.",
+  "systemPrompt": null,
+  "parent_id": "ai-assistants",
+  "paths": [
+    {
+      "label": "02_src/apps/listing-assistant",
+      "path": "D:\\_workspace\\ai-assistants\\02_src\\apps\\listing-assistant",
+      "kind": "code"
+    }
+  ],
+  "github": null,
+  "deploys": [],
+  "sessions": [],
+  "sessionShared": null,
+  "stale": false,
+  "subtitle": null,
+  "items": [],
+  "order": 30,
+  "created_at": "2026-04-21T13:46:07Z",
+  "created_via_skill": "migration-from-fixture"
+}

@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "id": "search-assistant",
+  "kind": "project",
+  "name": "search-assistant",
+  "continuity": "Backend + frontend разложены по плану, deploy-конфиг лежит. Висит релиз Docker-образа в ghcr.io.",
+  "systemPrompt": null,
+  "parent_id": "ai-assistants",
+  "paths": [
+    {
+      "label": "02_src/apps/search-assistant",
+      "path": "D:\\_workspace\\ai-assistants\\02_src\\apps\\search-assistant",
+      "kind": "code"
+    }
+  ],
+  "github": "ai-assistants/02_src/apps/search-assistant",
+  "deploys": [],
+  "sessions": [],
+  "sessionShared": null,
+  "stale": false,
+  "subtitle": null,
+  "items": [],
+  "order": 20,
+  "created_at": "2026-04-21T13:46:07Z",
+  "created_via_skill": "migration-from-fixture"
+}

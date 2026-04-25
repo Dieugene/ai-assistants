@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "id": "cowork-assistant",
+  "kind": "project",
+  "name": "cowork-assistant",
+  "continuity": "Прототип в Claude Design — пересобираем по spec v2. Fixture готов, осталось связать домены.",
+  "systemPrompt": null,
+  "parent_id": "ai-assistants",
+  "paths": [
+    {
+      "label": "01_projects/cowork-assistant",
+      "path": "D:\\_workspace\\ai-assistants\\01_projects\\cowork-assistant",
+      "kind": "code"
+    }
+  ],
+  "github": "ai-assistants/01_projects/cowork-assistant",
+  "deploys": [],
+  "sessions": [
+    "cowork-design"
+  ],
+  "sessionShared": null,
+  "stale": false,
+  "subtitle": null,
+  "items": [],
+  "order": 10,
+  "created_at": "2026-04-21T13:46:07Z",
+  "created_via_skill": "migration-from-fixture"
+}

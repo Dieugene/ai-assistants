@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "id": "ai-assistants",
+  "kind": "group",
+  "name": "ai-assistants",
+  "continuity": "Монорепо ассистентов. Сейчас активен cowork-assistant — собираем прототип. В search-assistant ждёт публикация образа в ghcr.io.",
+  "systemPrompt": "Ты — ассистент монорепо ai-assistants. В нём лежат суб-проекты: cowork-assistant, search-assistant, listing-assistant, assistant-core. Отвечай в контексте всего монорепо.",
+  "parent_id": null,
+  "paths": [
+    {
+      "label": "D:\\_workspace\\ai-assistants",
+      "path": "D:\\_workspace\\ai-assistants",
+      "kind": "code"
+    }
+  ],
+  "github": "https://github.com/Dieugene/ai-assistants",
+  "deploys": [],
+  "sessions": [],
+  "sessionShared": "cowork-design",
+  "stale": false,
+  "subtitle": null,
+  "items": [],
+  "order": 20,
+  "created_at": "2026-04-21T13:46:07Z",
+  "created_via_skill": "migration-from-fixture"
+}

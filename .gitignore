@@ -29,6 +29,10 @@ build/
 # Runtime data produced by app backends (SQLite, generated exports)
 02_src/apps/*/backend/data/
 
+# cowork-assistant runtime data inside .cowork/ (dialogues, snapshots) — manifests ARE tracked
+.cowork/dialogues/
+.cowork/snapshots/
+
 # Environment
 .env
 .env.local

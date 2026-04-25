@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "id": "assistant-core",
+  "kind": "project",
+  "name": "assistant-core",
+  "continuity": "Общий пакет. Стабилен, трогаем только когда апстрим ассистентов требует.",
+  "systemPrompt": null,
+  "parent_id": "ai-assistants",
+  "paths": [
+    {
+      "label": "02_src/packages/assistant-core",
+      "path": "D:\\_workspace\\ai-assistants\\02_src\\packages\\assistant-core",
+      "kind": "code"
+    }
+  ],
+  "github": null,
+  "deploys": [],
+  "sessions": [],
+  "sessionShared": null,
+  "stale": false,
+  "subtitle": null,
+  "items": [],
+  "order": 40,
+  "created_at": "2026-04-21T13:46:07Z",
+  "created_via_skill": "migration-from-fixture"
+}
