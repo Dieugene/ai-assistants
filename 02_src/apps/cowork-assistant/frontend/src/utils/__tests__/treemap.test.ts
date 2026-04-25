@@ -118,6 +118,49 @@ describe('computeTreemap — expanded', () => {
   });
 });
 
+describe('computeTreemap — edge cases', () => {
+  it('returns empty Map for empty domains array', () => {
+    const layout = computeTreemap([], { focusedId: null, expandedId: null }, VIEWPORT);
+    expect(layout.size).toBe(0);
+  });
+
+  it('returns empty Map when viewport width=0 or height=0', () => {
+    const ds = flatProjects();
+    const zeroWidth = computeTreemap(
+      ds,
+      { focusedId: null, expandedId: null },
+      { width: 0, height: 800 },
+    );
+    expect(zeroWidth.size).toBe(0);
+    const zeroHeight = computeTreemap(
+      ds,
+      { focusedId: null, expandedId: null },
+      { width: 1200, height: 0 },
+    );
+    expect(zeroHeight.size).toBe(0);
+  });
+
+  it('does not throw when focusedId points to a non-existent id; returns rects for all top-level domains', () => {
+    // Pinned behaviour: focusDistance returns 3 for every domain when focused is not found
+    // (treemap.ts:51-52 — if (!focused) return 3). All weights collapse to parentSibling * 0.5,
+    // so layout still produces rects for every top-level domain — overview-like (uniform-ish)
+    // but with different absolute weights than overview state.
+    const ds = flatProjects();
+    const layout = computeTreemap(
+      ds,
+      { focusedId: 'does-not-exist', expandedId: null },
+      VIEWPORT,
+    );
+    expect(layout.size).toBe(4);
+    expect(layout.get('p1')).toBeDefined();
+    expect(layout.get('p2')).toBeDefined();
+    expect(layout.get('p3')).toBeDefined();
+    expect(layout.get('p4')).toBeDefined();
+    // Phantom focused id is not present in the layout
+    expect(layout.get('does-not-exist')).toBeUndefined();
+  });
+});
+
 describe('focusDistance', () => {
   it('returns 0 for self', () => {
     const ds = flatProjects();

@@ -11,11 +11,23 @@ export type Rect = { x: number; y: number; w: number; h: number };
 export type ViewState = { focusedId: string | null; expandedId: string | null };
 export type Viewport = { width: number; height: number };
 
+const TILE_GAP = 8;
+const GROUP_HEADER_PAD = 32;
+// GROUP_HEADER_PAD reserves visual gutter at the top of parent rects.
+// No header content is drawn inside the parent rect today — children fill below.
+
 type TreeNode = {
   id: string;
   domain: Domain | null; // null only for virtual root
   children?: TreeNode[];
 };
+
+function parentOf(d: Domain): string | null {
+  const p = d.parent_id;
+  if (p == null) return null;
+  if (p === 'global-assistant') return null; // top-level
+  return p;
+}
 
 /**
  * Build a hierarchy: virtual root → top-level domains → их children (по parent_id).
@@ -50,13 +62,6 @@ export function focusDistance(domain: Domain, focusedId: string, allDomains: Dom
 
   const focused = allDomains.find((d) => d.id === focusedId);
   if (!focused) return 3;
-
-  const parentOf = (d: Domain): string | null => {
-    const p = d.parent_id;
-    if (p == null) return null;
-    if (p === 'global-assistant') return null; // top-level
-    return p;
-  };
 
   const fp = parentOf(focused);
   const dp = parentOf(domain);
@@ -138,9 +143,9 @@ export function computeTreemap(
 
   const layout = treemap<TreeNode>()
     .size([viewport.width, viewport.height])
-    .paddingOuter(8)
-    .paddingInner(8)
-    .paddingTop((node) => ((node.children?.length ?? 0) > 0 ? 32 : 0))
+    .paddingOuter(TILE_GAP)
+    .paddingInner(TILE_GAP)
+    .paddingTop((node) => ((node.children?.length ?? 0) > 0 ? GROUP_HEADER_PAD : 0))
     .tile(treemapSquarify)
     .round(true);
 
