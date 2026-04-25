@@ -2,16 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { fetchDomains } from '@/api/client';
 import { useFLIP } from '@/hooks/useFLIP';
 import { useDomainChat } from '@/hooks/useDomainChat';
+import { useViewportSize } from '@/hooks/useViewportSize';
 import { PanelFor } from '@/components/panels/PanelFor';
 import { Icon } from '@/components/primitives/Icon';
-import {
-  type Layout,
-  type Span,
-  focusLayout,
-  isFocusable,
-  overviewLayout,
-  renderOrder,
-} from '@/utils/layout';
+import { isFocusable, renderOrder } from '@/utils/layout';
+import { computeTreemap, type Rect, type ViewState } from '@/utils/treemap';
 import type { Domain } from '@/types/domain';
 
 export default function App() {
@@ -43,10 +38,17 @@ export default function App() {
     [],
   );
 
-  const layout: Layout = useMemo(() => {
-    if (!domains) return {};
-    return focusedId === null ? overviewLayout(domains) : focusLayout(domains, focusedId);
-  }, [domains, focusedId]);
+  const { size: viewport, ref: bentoRef } = useViewportSize();
+
+  const view: ViewState = useMemo(
+    () => ({ focusedId, expandedId: null }),
+    [focusedId],
+  );
+
+  const layout = useMemo(() => {
+    if (!domains) return new Map<string, Rect>();
+    return computeTreemap(domains, view, viewport);
+  }, [domains, view, viewport.width, viewport.height]);
 
   const order: Domain[] = useMemo(() => {
     if (!domains) return [];
@@ -86,15 +88,15 @@ export default function App() {
       </header>
 
       <main className="canvas">
-        <div className={`bento bento--${focusedId === null ? 'overview' : 'focus'}`}>
+        <div className="bento" ref={bentoRef}>
           {order.map((d) => {
-            const span = layout[d.id];
-            if (!span) return null;
+            const rect = layout.get(d.id);
+            if (!rect) return null;
             return (
               <Tile
                 key={d.id}
                 domain={d}
-                span={span}
+                rect={rect}
                 focused={focusedId === d.id}
                 dim={!!focusedId && focusedId !== d.id && d.kind !== 'global'}
                 clickable={isFocusable(d)}
@@ -118,7 +120,7 @@ export default function App() {
 
 interface TileProps {
   domain: Domain;
-  span: Span;
+  rect: Rect;
   focused: boolean;
   dim: boolean;
   clickable: boolean;
@@ -126,8 +128,15 @@ interface TileProps {
   onClick: () => void;
 }
 
-function Tile({ domain, span, focused, dim, clickable, register, onClick }: TileProps) {
+function Tile({ domain, rect, focused, dim, clickable, register, onClick }: TileProps) {
   const { messages, streaming, send } = useDomainChat(domain.id);
+
+  const style: React.CSSProperties = {
+    position: 'absolute',
+    transform: `translate3d(${rect.x}px, ${rect.y}px, 0)`,
+    width: `${rect.w}px`,
+    height: `${rect.h}px`,
+  };
 
   return (
     <div
@@ -139,9 +148,10 @@ function Tile({ domain, span, focused, dim, clickable, register, onClick }: Tile
         (dim ? ' tile--dim' : '') +
         (clickable ? ' tile--clickable' : '')
       }
-      style={{ gridColumn: `span ${span.cols}`, gridRow: `span ${span.rows}` }}
+      style={style}
       onClick={clickable ? onClick : undefined}
       data-domain={domain.id}
+      data-tile-id={domain.id}
       data-screen-label={`domain-${domain.id}`}
     >
       <div className="tile-inner">

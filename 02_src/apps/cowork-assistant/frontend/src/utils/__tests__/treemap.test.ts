@@ -1,0 +1,177 @@
+import { describe, it, expect } from 'vitest';
+import { computeTreemap, focusDistance, weightFor } from '@/utils/treemap';
+import { NATURAL_WEIGHT } from '@/utils/layout';
+import type { Domain } from '@/types/domain';
+
+function makeDomain(
+  partial: Partial<Domain> & { id: string; kind: Domain['kind']; name: string },
+): Domain {
+  return {
+    continuity: '',
+    paths: [],
+    deploys: [],
+    sessions: [],
+    stale: false,
+    children: [],
+    items: [],
+    ...partial,
+  };
+}
+
+const VIEWPORT = { width: 1200, height: 800 };
+
+function flatProjects(): Domain[] {
+  return [
+    makeDomain({ id: 'p1', kind: 'project', name: 'P1', parent_id: null }),
+    makeDomain({ id: 'p2', kind: 'project', name: 'P2', parent_id: null }),
+    makeDomain({ id: 'p3', kind: 'project', name: 'P3', parent_id: null }),
+    makeDomain({ id: 'p4', kind: 'project', name: 'P4', parent_id: null }),
+  ];
+}
+
+function withGroupChildren(): Domain[] {
+  return [
+    makeDomain({ id: 'global-assistant', kind: 'global', name: 'Global', parent_id: null }),
+    makeDomain({ id: 'ai-assistants', kind: 'group', name: 'AI Assistants', parent_id: null }),
+    makeDomain({ id: 'cowork-assistant', kind: 'project', name: 'Cowork', parent_id: 'ai-assistants' }),
+    makeDomain({ id: 'okr-assistant', kind: 'project', name: 'OKR', parent_id: 'ai-assistants' }),
+    makeDomain({ id: 'search-assistant', kind: 'project', name: 'Search', parent_id: 'ai-assistants' }),
+    makeDomain({ id: 'economic-magazine', kind: 'project', name: 'Economic', parent_id: null }),
+    makeDomain({ id: 'standalone', kind: 'project', name: 'Standalone', parent_id: null }),
+  ];
+}
+
+describe('computeTreemap — overview', () => {
+  it('returns rects covering most of the viewport area (modulo paddings)', () => {
+    const ds = flatProjects();
+    const layout = computeTreemap(ds, { focusedId: null, expandedId: null }, VIEWPORT);
+    expect(layout.size).toBe(4);
+    let totalArea = 0;
+    for (const r of layout.values()) {
+      expect(r.w).toBeGreaterThan(0);
+      expect(r.h).toBeGreaterThan(0);
+      totalArea += r.w * r.h;
+    }
+    const viewportArea = VIEWPORT.width * VIEWPORT.height;
+    // After paddingOuter(8) + paddingInner(8), at least ~60% of area should be filled
+    expect(totalArea).toBeGreaterThan(viewportArea * 0.6);
+    expect(totalArea).toBeLessThanOrEqual(viewportArea);
+  });
+
+  it('all rects fit inside viewport bounds', () => {
+    const ds = flatProjects();
+    const layout = computeTreemap(ds, { focusedId: null, expandedId: null }, VIEWPORT);
+    for (const r of layout.values()) {
+      expect(r.x).toBeGreaterThanOrEqual(0);
+      expect(r.y).toBeGreaterThanOrEqual(0);
+      expect(r.x + r.w).toBeLessThanOrEqual(VIEWPORT.width + 0.5);
+      expect(r.y + r.h).toBeLessThanOrEqual(VIEWPORT.height + 0.5);
+    }
+  });
+});
+
+describe('computeTreemap — focused', () => {
+  it('focused tile area > sibling tile area for same kind', () => {
+    const ds = flatProjects();
+    const layout = computeTreemap(
+      ds,
+      { focusedId: 'p1', expandedId: null },
+      VIEWPORT,
+    );
+    const focused = layout.get('p1')!;
+    const sibling = layout.get('p2')!;
+    expect(focused).toBeDefined();
+    expect(sibling).toBeDefined();
+    const focusedArea = focused.w * focused.h;
+    const siblingArea = sibling.w * sibling.h;
+    expect(focusedArea).toBeGreaterThan(siblingArea);
+  });
+
+  it('focusing on a child of "ai-assistants": parent group rect bigger than other top-level project rect', () => {
+    const ds = withGroupChildren();
+    const layout = computeTreemap(
+      ds,
+      { focusedId: 'cowork-assistant', expandedId: null },
+      VIEWPORT,
+    );
+    const groupRect = layout.get('ai-assistants')!;
+    const otherTopRect = layout.get('economic-magazine')!;
+    expect(groupRect).toBeDefined();
+    expect(otherTopRect).toBeDefined();
+    const groupArea = groupRect.w * groupRect.h;
+    const otherArea = otherTopRect.w * otherTopRect.h;
+    expect(groupArea).toBeGreaterThan(otherArea);
+  });
+});
+
+describe('computeTreemap — expanded', () => {
+  it('returns single rect equal to full viewport when expandedId is set', () => {
+    const ds = flatProjects();
+    const layout = computeTreemap(
+      ds,
+      { focusedId: null, expandedId: 'p2' },
+      VIEWPORT,
+    );
+    expect(layout.size).toBe(1);
+    const rect = layout.get('p2')!;
+    expect(rect).toEqual({ x: 0, y: 0, w: VIEWPORT.width, h: VIEWPORT.height });
+  });
+});
+
+describe('focusDistance', () => {
+  it('returns 0 for self', () => {
+    const ds = flatProjects();
+    expect(focusDistance(ds[0], 'p1', ds)).toBe(0);
+  });
+
+  it('returns 1 for sibling (same parent_id)', () => {
+    const ds = withGroupChildren();
+    const cowork = ds.find((d) => d.id === 'cowork-assistant')!;
+    expect(focusDistance(cowork, 'okr-assistant', ds)).toBe(1);
+  });
+
+  it('returns 1 for two top-level domains (both parents null)', () => {
+    const ds = flatProjects();
+    expect(focusDistance(ds[1], 'p1', ds)).toBe(1);
+  });
+
+  it('returns 2 for uncle (top-level vs child of group)', () => {
+    const ds = withGroupChildren();
+    const economic = ds.find((d) => d.id === 'economic-magazine')!;
+    // Focus on cowork (child of ai-assistants); economic is top-level → uncle, distance 2
+    expect(focusDistance(economic, 'cowork-assistant', ds)).toBe(2);
+  });
+
+  it('returns 2 for parent-of-focused (group containing focused child)', () => {
+    const ds = withGroupChildren();
+    const group = ds.find((d) => d.id === 'ai-assistants')!;
+    expect(focusDistance(group, 'cowork-assistant', ds)).toBe(2);
+  });
+});
+
+describe('weightFor', () => {
+  it('uses overview weight when no focus', () => {
+    const ds = flatProjects();
+    const w = weightFor(ds[0], { focusedId: null, expandedId: null }, ds);
+    expect(w).toBe(NATURAL_WEIGHT.project.overview);
+  });
+
+  it('uses focusedSelf for focused', () => {
+    const ds = flatProjects();
+    const w = weightFor(ds[0], { focusedId: 'p1', expandedId: null }, ds);
+    expect(w).toBe(NATURAL_WEIGHT.project.focusedSelf);
+  });
+
+  it('uses siblingOfFocused for distance-1 sibling', () => {
+    const ds = flatProjects();
+    const w = weightFor(ds[1], { focusedId: 'p1', expandedId: null }, ds);
+    expect(w).toBe(NATURAL_WEIGHT.project.siblingOfFocused);
+  });
+
+  it('uses parentSibling for distance-2 uncle', () => {
+    const ds = withGroupChildren();
+    const economic = ds.find((d) => d.id === 'economic-magazine')!;
+    const w = weightFor(economic, { focusedId: 'cowork-assistant', expandedId: null }, ds);
+    expect(w).toBe(NATURAL_WEIGHT.project.parentSibling);
+  });
+});

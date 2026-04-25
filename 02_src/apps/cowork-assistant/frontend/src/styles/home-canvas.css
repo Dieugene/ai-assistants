@@ -90,16 +90,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
     overflow: hidden;
   }
   .bento {
-    display: grid;
-    grid-template-columns: repeat(12, 1fr);
-    grid-template-rows: repeat(9, 1fr); /* default: focus states */
-    grid-auto-flow: row dense; /* bin-pack, no holes */
-    gap: 12px;
+    position: relative;
     width: 100%; height: 100%;
-  }
-  .bento--overview {
-    grid-template-rows: 28px repeat(3, 1fr) repeat(3, 1fr) repeat(2, 1fr);
-    /* label-dev(1) + dev-panels(3+3=6) + sketches(2) = 9 rows */
+    overflow: hidden;
   }
 
   /* ===========================================================

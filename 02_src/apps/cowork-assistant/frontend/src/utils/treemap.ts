@@ -1,0 +1,163 @@
+import {
+  hierarchy,
+  treemap,
+  treemapSquarify,
+  type HierarchyRectangularNode,
+} from 'd3-hierarchy';
+import type { Domain } from '@/types/domain';
+import { NATURAL_WEIGHT, topLevelDomains, childrenOf } from '@/utils/layout';
+
+export type Rect = { x: number; y: number; w: number; h: number };
+export type ViewState = { focusedId: string | null; expandedId: string | null };
+export type Viewport = { width: number; height: number };
+
+type TreeNode = {
+  id: string;
+  domain: Domain | null; // null only for virtual root
+  children?: TreeNode[];
+};
+
+/**
+ * Build a hierarchy: virtual root → top-level domains → их children (по parent_id).
+ * Дальше произвольной глубины не идём — текущая модель домена двухуровневая.
+ */
+function buildTree(domains: Domain[]): TreeNode {
+  const top = topLevelDomains(domains);
+  const root: TreeNode = {
+    id: '__root__',
+    domain: null,
+    children: top.map((d) => {
+      const kids = childrenOf(domains, d.id);
+      const node: TreeNode = { id: d.id, domain: d };
+      if (kids.length > 0) {
+        node.children = kids.map((k) => ({ id: k.id, domain: k }));
+      }
+      return node;
+    }),
+  };
+  return root;
+}
+
+/**
+ * Distance в иерархии от focused-домена до произвольного:
+ *   0 — это сам focused;
+ *   1 — sibling (общий parent_id, либо оба top-level);
+ *   2 — uncle: один — sibling parent'a другого (у одного из двух parent совпадает с parent родителя другого);
+ *   3+ — всё остальное.
+ */
+export function focusDistance(domain: Domain, focusedId: string, allDomains: Domain[]): number {
+  if (domain.id === focusedId) return 0;
+
+  const focused = allDomains.find((d) => d.id === focusedId);
+  if (!focused) return 3;
+
+  const parentOf = (d: Domain): string | null => {
+    const p = d.parent_id;
+    if (p == null) return null;
+    if (p === 'global-assistant') return null; // top-level
+    return p;
+  };
+
+  const fp = parentOf(focused);
+  const dp = parentOf(domain);
+
+  // Siblings: общий parent (включая случай оба top-level → parent === null)
+  if (fp === dp) return 1;
+
+  // Uncle: domain === parent(focused) или focused === parent(domain),
+  // либо parent(domain) === parent(parent(focused)) и т.д.
+  // Для двухуровневой иерархии достаточно: parent(domain) пусто и domain.id === fp,
+  // либо parent(focused) пусто и focused.id === dp.
+  if (fp != null && domain.id === fp) return 2;
+  if (dp != null && focused.id === dp) return 2;
+
+  // Sibling-of-parent: оба имеют parent, parent(domain) === parent(parent(focused))
+  // Для двухуровневой модели parent(parent(focused)) === null, так что domain top-level + focused имеет parent → 2
+  if (dp == null && fp != null) return 2;
+  if (fp == null && dp != null) return 2;
+
+  return 3;
+}
+
+export function weightFor(d: Domain, view: ViewState, allDomains: Domain[]): number {
+  const profile = NATURAL_WEIGHT[d.kind];
+
+  // Overview state: just natural overview weight
+  if (view.focusedId === null) {
+    return profile.overview;
+  }
+
+  const dist = focusDistance(d, view.focusedId, allDomains);
+  if (dist === 0) return profile.focusedSelf;
+  if (dist === 1) return profile.siblingOfFocused;
+  if (dist === 2) return profile.parentSibling;
+  return profile.parentSibling * 0.5;
+}
+
+/**
+ * Compute a squarified treemap layout.
+ *
+ * Returns Map<domainId, Rect> with absolute (x, y, w, h) inside [0..viewport].
+ * Только домены, попавшие в layout (top-level + children их parent'ов), включены.
+ *
+ * Если expandedId !== null — возвращаем единственный rect на весь viewport.
+ */
+export function computeTreemap(
+  domains: Domain[],
+  view: ViewState,
+  viewport: Viewport,
+): Map<string, Rect> {
+  const out = new Map<string, Rect>();
+
+  // Degenerate viewport — no layout possible
+  if (viewport.width <= 0 || viewport.height <= 0) return out;
+
+  // Expanded mode: one tile, full viewport
+  if (view.expandedId != null) {
+    out.set(view.expandedId, { x: 0, y: 0, w: viewport.width, h: viewport.height });
+    return out;
+  }
+
+  if (domains.length === 0) return out;
+
+  const tree = buildTree(domains);
+
+  const root = hierarchy<TreeNode>(tree, (n) => n.children).sum((n) => {
+    // Virtual root: no own weight
+    if (n.domain == null) return 0;
+    // Если у узла есть дети — его собственный вес считаем 0, чтобы вес родителя
+    // получился суммой детей (стандартная практика treemap по leaves).
+    // Для двухуровневой модели: у parent-домена вес = sum(weight(child) for child),
+    // а у leaf — собственный weight.
+    if (n.children && n.children.length > 0) return 0;
+    return weightFor(n.domain, view, domains);
+  });
+
+  // Стабильная сортировка для предсказуемости тестов и порядка плиток.
+  root.sort((a, b) => (b.value ?? 0) - (a.value ?? 0));
+
+  const layout = treemap<TreeNode>()
+    .size([viewport.width, viewport.height])
+    .paddingOuter(8)
+    .paddingInner(8)
+    .paddingTop((node) => ((node.children?.length ?? 0) > 0 ? 32 : 0))
+    .tile(treemapSquarify)
+    .round(true);
+
+  // treemap layout mutates the hierarchy in place, augmenting nodes with x0/y0/x1/y1.
+  // The d3-hierarchy types model this by returning HierarchyRectangularNode after layout(...).
+  const positioned = layout(root) as HierarchyRectangularNode<TreeNode>;
+
+  // descendants() includes virtual root — пропускаем его и узлы без domain.
+  for (const node of positioned.descendants()) {
+    if (!node.data.domain) continue;
+    const x = node.x0;
+    const y = node.y0;
+    const w = Math.max(0, node.x1 - node.x0);
+    const h = Math.max(0, node.y1 - node.y0);
+    if (w <= 0 || h <= 0) continue;
+    out.set(node.data.domain.id, { x, y, w, h });
+  }
+
+  return out;
+}
