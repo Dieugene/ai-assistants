@@ -131,6 +131,55 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
     box-shadow: var(--shadow-focus);
     z-index: 2;
   }
+  /* Inc 5 content-aware focus: focused tile во время первого кадра рендерится
+     в CSS-режиме max-content (width/height не заданы JS), чтобы дать ResizeObserver
+     измерить natural bbox. Transition на geometry отключена в этом кадре, чтобы
+     соседи не пытались анимировать "из пустоты" в старый overview-rect. После того
+     как measurement приходит, плитка переключается обратно в JS-managed sizing
+     с inline width/height и плавно переезжает в свой final-rect.
+
+     Внутри .tile--measuring schroll-zones и flex:1-блоки сжимаются до
+     content-size, чтобы width:max-content/height:max-content не "раздувались"
+     до maxW/maxH из-за flex-grow. */
+  .tile--measuring {
+    transition: background 240ms var(--ease-standard),
+                border-color 240ms var(--ease-standard),
+                box-shadow 240ms var(--ease-standard),
+                opacity 320ms var(--ease-standard),
+                filter 320ms var(--ease-standard);
+  }
+  .tile--measuring .tile-inner {
+    position: static;
+    inset: auto;
+  }
+  .tile--measuring .panel {
+    height: auto;
+    overflow: visible;
+  }
+  .tile--measuring .panel-focused-grid,
+  .tile--measuring .panel-focused-grid--group {
+    flex: 0 0 auto;
+    grid-template-columns: minmax(360px, max-content) minmax(220px, max-content);
+  }
+  .tile--measuring .focused-chat-col,
+  .tile--measuring .focused-meta-col {
+    overflow: visible;
+  }
+  .tile--measuring .focus-chat,
+  .tile--measuring .focus-chat-scroll {
+    flex: 0 0 auto;
+    overflow: visible;
+    max-height: 220px;
+  }
+  .tile--measuring .global-chat-scroll {
+    flex: 0 0 auto;
+    max-height: 240px;
+    overflow: visible;
+  }
+  .tile--measuring .sub-grid--expanded {
+    flex: 0 0 auto;
+    max-height: 200px;
+  }
   /* ---------- Visual treatment by kind (Inc 5 Block 6) ---------- */
   /* Global → hero: warm bg, accent border, Display Serif accent */
   .tile--global {

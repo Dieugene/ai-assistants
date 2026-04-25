@@ -26,12 +26,41 @@ export type WeightProfile = {
 
 // Tuned so focused tile takes ~50% area and siblings each get ~5-7%
 // (vs old 24:1 ratio that made siblings unreadably narrow).
+// NOTE: focusedSelf — fallback на 1 кадр, пока ResizeObserver не измерил natural size.
+// После измерения focused-плитка получает размер из FOCUS_BOUNDS / measured bbox,
+// а neighbours пакуются в оставшейся правой полосе через d3-treemap.
 export const NATURAL_WEIGHT: Record<DomainKind, WeightProfile> = {
   global: { overview: 4, focusedSelf: 14, siblingOfFocused: 1.5, parentSibling: 0.7 },
   group: { overview: 4, focusedSelf: 14, siblingOfFocused: 1.5, parentSibling: 0.7 },
   project: { overview: 3, focusedSelf: 12, siblingOfFocused: 1.5, parentSibling: 0.7 },
   sketch: { overview: 1.5, focusedSelf: 0, siblingOfFocused: 1.5, parentSibling: 0.7 },
 };
+
+/**
+ * Bounds для clamp(naturalSize) focused-плитки (§3.7 «по контенту, не больше»).
+ * minH/maxH могут быть функцией от viewport.height — поэтому возвращаем функцию.
+ * minW/maxW — абсолютные пиксели, чтобы плитка читалась независимо от ширины canvas.
+ */
+export type FocusBounds = {
+  minW: number;
+  maxW: number;
+  minH: number;
+  maxH: number;
+};
+
+export function focusBoundsFor(kind: DomainKind, viewportH: number): FocusBounds {
+  switch (kind) {
+    case 'global':
+      return { minW: 360, maxW: 540, minH: 400, maxH: Math.max(400, viewportH * 0.95) };
+    case 'group':
+      return { minW: 480, maxW: 900, minH: 400, maxH: Math.max(400, viewportH * 0.9) };
+    case 'project':
+      return { minW: 480, maxW: 760, minH: 360, maxH: Math.max(360, viewportH * 0.9) };
+    case 'sketch':
+      // sketch не focusable, но defensive default чтобы ничего не падало
+      return { minW: 320, maxW: 600, minH: 240, maxH: Math.max(240, viewportH * 0.8) };
+  }
+}
 
 export function pickSizeClass(width: number, height: number): SizeClass {
   if (width <= 280 || height <= 240) return 'compact';

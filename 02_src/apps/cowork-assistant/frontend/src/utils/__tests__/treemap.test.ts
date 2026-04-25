@@ -104,6 +104,152 @@ describe('computeTreemap — focused', () => {
   });
 });
 
+describe('computeTreemap — content-aware focus', () => {
+  it('focused tile uses measured natural size (clamped by FOCUS_BOUNDS)', () => {
+    const ds = flatProjects();
+    const naturalSize = { width: 600, height: 420 };
+    const layout = computeTreemap(
+      ds,
+      { focusedId: 'p1', expandedId: null },
+      VIEWPORT,
+      naturalSize,
+    );
+    const focused = layout.get('p1')!;
+    expect(focused).toBeDefined();
+    // 600 is in [480, 760] for project; 420 is in [360, 720] (0.9 * 800) for project.
+    expect(focused.x).toBe(0);
+    expect(focused.y).toBe(0);
+    expect(focused.w).toBe(600);
+    expect(focused.h).toBe(420);
+  });
+
+  it('focused tile clamped to maxW when natural size too large', () => {
+    const ds = flatProjects();
+    // Project maxW = 760
+    const naturalSize = { width: 9999, height: 9999 };
+    const layout = computeTreemap(
+      ds,
+      { focusedId: 'p1', expandedId: null },
+      VIEWPORT,
+      naturalSize,
+    );
+    const focused = layout.get('p1')!;
+    expect(focused.w).toBeLessThanOrEqual(760);
+    expect(focused.h).toBeLessThanOrEqual(VIEWPORT.height * 0.9);
+  });
+
+  it('focused tile clamped to minW when natural size too small', () => {
+    const ds = flatProjects();
+    const naturalSize = { width: 100, height: 50 };
+    const layout = computeTreemap(
+      ds,
+      { focusedId: 'p1', expandedId: null },
+      VIEWPORT,
+      naturalSize,
+    );
+    const focused = layout.get('p1')!;
+    expect(focused.w).toBe(480); // project minW
+    expect(focused.h).toBe(360); // project minH
+  });
+
+  it('siblings packed into right strip beside focused', () => {
+    const ds = flatProjects();
+    const naturalSize = { width: 600, height: 400 };
+    const layout = computeTreemap(
+      ds,
+      { focusedId: 'p1', expandedId: null },
+      VIEWPORT,
+      naturalSize,
+    );
+    const focused = layout.get('p1')!;
+    // All siblings should start at x ≥ focused.w (with some gap tolerance)
+    for (const id of ['p2', 'p3', 'p4']) {
+      const r = layout.get(id);
+      expect(r).toBeDefined();
+      expect(r!.x).toBeGreaterThanOrEqual(focused.w);
+      expect(r!.x + r!.w).toBeLessThanOrEqual(VIEWPORT.width + 0.5);
+      expect(r!.y).toBeGreaterThanOrEqual(0);
+      expect(r!.y + r!.h).toBeLessThanOrEqual(VIEWPORT.height + 0.5);
+    }
+  });
+
+  it('focused area is independent of viewport when natural size fits bounds', () => {
+    // Same focused tile in two viewports → same area (proves «по контенту, не больше»).
+    const ds = flatProjects();
+    const naturalSize = { width: 550, height: 380 };
+    const a = computeTreemap(ds, { focusedId: 'p1', expandedId: null }, { width: 1200, height: 800 }, naturalSize);
+    const b = computeTreemap(ds, { focusedId: 'p1', expandedId: null }, { width: 1800, height: 1000 }, naturalSize);
+    expect(a.get('p1')!.w).toBe(b.get('p1')!.w);
+    expect(a.get('p1')!.h).toBe(b.get('p1')!.h);
+  });
+
+  it('global kind uses its own bounds (narrower than project)', () => {
+    const ds: Domain[] = [
+      makeDomain({ id: 'global-assistant', kind: 'global', name: 'Global', parent_id: null }),
+      makeDomain({ id: 'p1', kind: 'project', name: 'P1', parent_id: null }),
+    ];
+    // Natural width 800 — exceeds global maxW (540), should clamp.
+    const layout = computeTreemap(
+      ds,
+      { focusedId: 'global-assistant', expandedId: null },
+      VIEWPORT,
+      { width: 800, height: 600 },
+    );
+    const focused = layout.get('global-assistant')!;
+    expect(focused.w).toBe(540); // global maxW
+  });
+
+  it('group kind uses wider bounds than project', () => {
+    const ds = withGroupChildren();
+    const layout = computeTreemap(
+      ds,
+      { focusedId: 'ai-assistants', expandedId: null },
+      VIEWPORT,
+      { width: 850, height: 500 },
+    );
+    const focused = layout.get('ai-assistants')!;
+    expect(focused.w).toBe(850); // within [480, 900]
+  });
+
+  it('falls back to proportional layout when focusedNaturalSize is null/undefined', () => {
+    // Pre-measurement frame: behaviour identical to old proportional logic.
+    const ds = flatProjects();
+    const layoutA = computeTreemap(ds, { focusedId: 'p1', expandedId: null }, VIEWPORT);
+    const layoutB = computeTreemap(ds, { focusedId: 'p1', expandedId: null }, VIEWPORT, null);
+    for (const id of ['p1', 'p2', 'p3', 'p4']) {
+      expect(layoutA.get(id)).toEqual(layoutB.get(id));
+    }
+  });
+
+  it('does not crash when focused id not found (with naturalSize) — falls back to proportional', () => {
+    const ds = flatProjects();
+    const layout = computeTreemap(
+      ds,
+      { focusedId: 'nope', expandedId: null },
+      VIEWPORT,
+      { width: 500, height: 400 },
+    );
+    expect(layout.size).toBe(4);
+    expect(layout.get('nope')).toBeUndefined();
+  });
+
+  it('handles narrow viewport: focused.w clamped so siblings fit at least 220px column', () => {
+    // viewport=600, project minW=480 → strip would be 600-480-8=112 < 220 floor.
+    // Implementation should clamp focused.w ≤ viewport.w - 220 - GAP, but never below minW.
+    const ds = flatProjects();
+    const layout = computeTreemap(
+      ds,
+      { focusedId: 'p1', expandedId: null },
+      { width: 800, height: 800 },
+      { width: 760, height: 500 },
+    );
+    const focused = layout.get('p1')!;
+    // 800 - 220 - 8 = 572 → focused clamped to 572 (was natural 760)
+    expect(focused.w).toBeLessThanOrEqual(572);
+    expect(focused.w).toBeGreaterThanOrEqual(480); // never below minW
+  });
+});
+
 describe('computeTreemap — expanded', () => {
   it('returns single rect equal to full viewport when expandedId is set', () => {
     const ds = flatProjects();

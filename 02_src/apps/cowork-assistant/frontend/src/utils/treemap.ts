@@ -5,11 +5,17 @@ import {
   type HierarchyRectangularNode,
 } from 'd3-hierarchy';
 import type { Domain } from '@/types/domain';
-import { NATURAL_WEIGHT, topLevelDomains, childrenOf } from '@/utils/layout';
+import {
+  NATURAL_WEIGHT,
+  topLevelDomains,
+  childrenOf,
+  focusBoundsFor,
+} from '@/utils/layout';
 
 export type Rect = { x: number; y: number; w: number; h: number };
 export type ViewState = { focusedId: string | null; expandedId: string | null };
 export type Viewport = { width: number; height: number };
+export type FocusedNaturalSize = { width: number; height: number };
 
 const TILE_GAP = 8;
 const GROUP_HEADER_PAD = 32;
@@ -29,17 +35,25 @@ function parentOf(d: Domain): string | null {
   return p;
 }
 
+function clamp(v: number, lo: number, hi: number): number {
+  return Math.max(lo, Math.min(hi, v));
+}
+
 /**
  * Build a hierarchy: virtual root → top-level domains → их children (по parent_id).
  * Дальше произвольной глубины не идём — текущая модель домена двухуровневая.
+ *
+ * `excludeId` — если указан, домен с этим id (и любые его потомки) исключаются
+ * целиком из дерева. Используется для content-aware focus: focused-плитка
+ * получает свою rect отдельно, а соседи пакуются в оставшейся полосе.
  */
-function buildTree(domains: Domain[]): TreeNode {
-  const top = topLevelDomains(domains);
+function buildTree(domains: Domain[], excludeId: string | null = null): TreeNode {
+  const top = topLevelDomains(domains).filter((d) => d.id !== excludeId);
   const root: TreeNode = {
     id: '__root__',
     domain: null,
     children: top.map((d) => {
-      const kids = childrenOf(domains, d.id);
+      const kids = childrenOf(domains, d.id).filter((k) => k.id !== excludeId);
       const node: TreeNode = { id: d.id, domain: d };
       if (kids.length > 0) {
         node.children = kids.map((k) => ({ id: k.id, domain: k }));
@@ -106,11 +120,21 @@ export function weightFor(d: Domain, view: ViewState, allDomains: Domain[]): num
  * Только домены, попавшие в layout (top-level + children их parent'ов), включены.
  *
  * Если expandedId !== null — возвращаем единственный rect на весь viewport.
+ *
+ * Если focusedId !== null И передан focusedNaturalSize — content-aware режим:
+ *   - focused получает rect (0,0, clamp(natural, FOCUS_BOUNDS)) — top-left canvas;
+ *   - соседи пакуются в правую полосу `(focused.w+GAP, 0, viewport.w-focused.w-GAP, viewport.h)`
+ *     через d3-treemap (focused исключён из иерархии);
+ *   - результат включает focused.rect, чтобы App мог использовать его для FLIP/transitions.
+ *
+ * Если focusedId !== null, но focusedNaturalSize не передан (первый кадр перед измерением) —
+ * fallback на старую proportional-логику. На следующем кадре (после ResizeObserver) пересчитаем.
  */
 export function computeTreemap(
   domains: Domain[],
   view: ViewState,
   viewport: Viewport,
+  focusedNaturalSize?: FocusedNaturalSize | null,
 ): Map<string, Rect> {
   const out = new Map<string, Rect>();
 
@@ -125,6 +149,72 @@ export function computeTreemap(
 
   if (domains.length === 0) return out;
 
+  // Content-aware focus mode
+  if (view.focusedId != null && focusedNaturalSize != null) {
+    const focused = domains.find((d) => d.id === view.focusedId);
+    if (focused) {
+      const bounds = focusBoundsFor(focused.kind, viewport.height);
+      // Hard ceiling: focused tile must leave enough room for at least one neighbour column.
+      const maxWByViewport = Math.max(bounds.minW, viewport.width - 220 - TILE_GAP);
+      const maxHByViewport = Math.max(bounds.minH, viewport.height);
+
+      const focusedW = clamp(
+        focusedNaturalSize.width,
+        bounds.minW,
+        Math.min(bounds.maxW, maxWByViewport),
+      );
+      const focusedH = clamp(
+        focusedNaturalSize.height,
+        bounds.minH,
+        Math.min(bounds.maxH, maxHByViewport),
+      );
+
+      out.set(focused.id, { x: 0, y: 0, w: focusedW, h: focusedH });
+
+      // Pack neighbours into the right strip.
+      // Strip starts at focusedW + TILE_GAP, fills full height.
+      const stripX = focusedW + TILE_GAP;
+      const stripY = 0;
+      const stripW = Math.max(0, viewport.width - stripX);
+      const stripH = viewport.height;
+
+      if (stripW > 0 && stripH > 0) {
+        const tree = buildTree(domains, focused.id);
+        const hasNeighbours = (tree.children?.length ?? 0) > 0;
+        if (hasNeighbours) {
+          const root = hierarchy<TreeNode>(tree, (n) => n.children).sum((n) => {
+            if (n.domain == null) return 0;
+            if (n.children && n.children.length > 0) return 0;
+            return weightFor(n.domain, view, domains);
+          });
+          root.sort((a, b) => (b.value ?? 0) - (a.value ?? 0));
+
+          const layout = treemap<TreeNode>()
+            .size([stripW, stripH])
+            .paddingOuter(TILE_GAP)
+            .paddingInner(TILE_GAP)
+            .paddingTop((node) => ((node.children?.length ?? 0) > 0 ? GROUP_HEADER_PAD : 0))
+            .tile(treemapSquarify)
+            .round(true);
+
+          const positioned = layout(root) as HierarchyRectangularNode<TreeNode>;
+          for (const node of positioned.descendants()) {
+            if (!node.data.domain) continue;
+            const x = node.x0 + stripX;
+            const y = node.y0 + stripY;
+            const w = Math.max(0, node.x1 - node.x0);
+            const h = Math.max(0, node.y1 - node.y0);
+            if (w <= 0 || h <= 0) continue;
+            out.set(node.data.domain.id, { x, y, w, h });
+          }
+        }
+      }
+      return out;
+    }
+    // focused id not found — fall through to proportional layout
+  }
+
+  // Proportional / overview layout (fallback when focusedNaturalSize unavailable, or no focus)
   const tree = buildTree(domains);
 
   const root = hierarchy<TreeNode>(tree, (n) => n.children).sum((n) => {

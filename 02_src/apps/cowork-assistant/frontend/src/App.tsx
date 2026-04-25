@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { fetchDomains } from '@/api/client';
 import { useDomainChat } from '@/hooks/useDomainChat';
 import { useViewportSize } from '@/hooks/useViewportSize';
+import { useFocusedSize } from '@/hooks/useFocusedSize';
 import { PanelFor } from '@/components/panels/PanelFor';
 import { DomainCanvas } from '@/components/canvas/DomainCanvas';
 import { Icon } from '@/components/primitives/Icon';
-import { getVisualClass, isFocusable, renderOrder } from '@/utils/layout';
+import { focusBoundsFor, getVisualClass, isFocusable, renderOrder } from '@/utils/layout';
 import { computeTreemap, type Rect, type ViewState } from '@/utils/treemap';
 import type { Domain } from '@/types/domain';
 
@@ -49,6 +50,13 @@ export default function App() {
   );
 
   const { size: viewport, ref: bentoRef } = useViewportSize();
+  const { size: focusedSize, ref: focusedRef, reset: resetFocusedSize } = useFocusedSize();
+
+  // When focus target changes, drop stale measurement so the new tile is sized fresh.
+  // The new measurement arrives one frame later via ResizeObserver.
+  useEffect(() => {
+    resetFocusedSize();
+  }, [focusedId, resetFocusedSize]);
 
   const view: ViewState = useMemo(
     () => ({ focusedId, expandedId }),
@@ -57,8 +65,8 @@ export default function App() {
 
   const layout = useMemo(() => {
     if (!domains) return new Map<string, Rect>();
-    return computeTreemap(domains, view, viewport);
-  }, [domains, view, viewport.width, viewport.height]);
+    return computeTreemap(domains, view, viewport, focusedSize);
+  }, [domains, view, viewport.width, viewport.height, focusedSize?.width, focusedSize?.height]);
 
   const order: Domain[] = useMemo(() => {
     if (!domains) return [];
@@ -121,18 +129,28 @@ export default function App() {
         <div className="bento" ref={bentoRef}>
           {viewMode !== 'expanded' &&
             order.map((d) => {
+              const isFocused = focusedId === d.id;
               const rect = layout.get(d.id);
-              if (!rect) return null;
+              // Focused tile перед первым измерением (focusedSize === null) рендерится
+              // в CSS-режиме width/height: max-content (с min/max bounds), чтобы дать
+              // ResizeObserver измерить его natural-размер. После измерения layout
+              // вернёт rect и плитка перейдёт в JS-managed sizing через transition.
+              const measuring = isFocused && focusedSize == null;
+              if (!measuring && !rect) return null;
+              const bounds = isFocused ? focusBoundsFor(d.kind, viewport.height) : null;
               return (
                 <Tile
                   key={d.id}
                   domain={d}
-                  rect={rect}
-                  focused={focusedId === d.id}
+                  rect={rect ?? null}
+                  focused={isFocused}
+                  measuring={measuring}
+                  bounds={bounds}
+                  measureRef={isFocused ? focusedRef : undefined}
                   dim={!!focusedId && focusedId !== d.id && d.kind !== 'global'}
                   clickable={isFocusable(d)}
                   onClick={() => onTileClick(d)}
-                  onExpand={focusedId === d.id ? () => setExpandedId(d.id) : undefined}
+                  onExpand={isFocused ? () => setExpandedId(d.id) : undefined}
                 />
               );
             })}
@@ -181,30 +199,68 @@ function DomainCanvasMount({ domain, allDomains, onClose }: DomainCanvasMountPro
 
 interface TileProps {
   domain: Domain;
-  rect: Rect;
+  rect: Rect | null;
   focused: boolean;
+  /** True when focused tile is in pre-measurement mode (size determined by CSS max-content). */
+  measuring: boolean;
+  /** Min/max bounds applied as inline CSS when measuring. Null when not focused. */
+  bounds: { minW: number; maxW: number; minH: number; maxH: number } | null;
+  /** Callback-ref for ResizeObserver — only set on focused tile. */
+  measureRef?: (el: HTMLElement | null) => void;
   dim: boolean;
   clickable: boolean;
   onClick: () => void;
   onExpand?: () => void;
 }
 
-function Tile({ domain, rect, focused, dim, clickable, onClick, onExpand }: TileProps) {
+function Tile({
+  domain,
+  rect,
+  focused,
+  measuring,
+  bounds,
+  measureRef,
+  dim,
+  clickable,
+  onClick,
+  onExpand,
+}: TileProps) {
   const { messages, streaming, send } = useDomainChat(domain.id);
 
-  const style: React.CSSProperties = {
-    position: 'absolute',
-    transform: `translate3d(${rect.x}px, ${rect.y}px, 0)`,
-    width: `${rect.w}px`,
-    height: `${rect.h}px`,
-  };
+  // Two render modes:
+  //   1. measuring (focused, no bbox yet): width/height = max-content + min/max bounds.
+  //      Tile is positioned at top-left so ResizeObserver gets a clean natural-size measurement.
+  //   2. positioned (rect available): JS-driven width/height/transform from layout map.
+  //      CSS transition animates from "measuring" → "positioned" once measurement arrives.
+  const style: React.CSSProperties = measuring && bounds
+    ? {
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        width: 'max-content',
+        height: 'max-content',
+        minWidth: `${bounds.minW}px`,
+        maxWidth: `${bounds.maxW}px`,
+        minHeight: `${bounds.minH}px`,
+        maxHeight: `${bounds.maxH}px`,
+      }
+    : rect
+      ? {
+          position: 'absolute',
+          transform: `translate3d(${rect.x}px, ${rect.y}px, 0)`,
+          width: `${rect.w}px`,
+          height: `${rect.h}px`,
+        }
+      : { position: 'absolute', visibility: 'hidden' as const };
 
   return (
     <div
+      ref={measureRef}
       className={
         'tile' +
         ` tile--${getVisualClass(domain)}` +
         (focused ? ' tile--focused' : '') +
+        (measuring ? ' tile--measuring' : '') +
         (dim ? ' tile--dim' : '') +
         (clickable ? ' tile--clickable' : '')
       }
