@@ -174,4 +174,27 @@ describe('weightFor', () => {
     const w = weightFor(economic, { focusedId: 'cowork-assistant', expandedId: null }, ds);
     expect(w).toBe(NATURAL_WEIGHT.project.parentSibling);
   });
+
+  it('uses parentSibling * 0.5 for distance ≥ 3 (deep cross-branch)', () => {
+    // Конструируем 3-уровневую иерархию:
+    //   top group A          (parent_id: null)
+    //   top group B          (parent_id: null)  — sibling of A
+    //   A1   = child of A    (parent_id: 'A')
+    //   A1a  = child of A1   (parent_id: 'A1') — focused
+    //   B1   = child of B    (parent_id: 'B')  — domain под тестом
+    //
+    // focusDistance(B1, 'A1a', ds): fp='A1', dp='B', оба не-null,
+    // ни один не равен parent другого → попадаем в default-ветку → 3.
+    // weightFor должен вернуть parentSibling * 0.5.
+    const ds: Domain[] = [
+      makeDomain({ id: 'A', kind: 'group', name: 'A', parent_id: null }),
+      makeDomain({ id: 'B', kind: 'group', name: 'B', parent_id: null }),
+      makeDomain({ id: 'A1', kind: 'project', name: 'A1', parent_id: 'A' }),
+      makeDomain({ id: 'A1a', kind: 'project', name: 'A1a', parent_id: 'A1' }),
+      makeDomain({ id: 'B1', kind: 'project', name: 'B1', parent_id: 'B' }),
+    ];
+    const b1 = ds.find((d) => d.id === 'B1')!;
+    const w = weightFor(b1, { focusedId: 'A1a', expandedId: null }, ds);
+    expect(w).toBe(NATURAL_WEIGHT.project.parentSibling * 0.5);
+  });
 });
