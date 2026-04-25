@@ -707,6 +707,102 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
   }
 
   /* ===========================================================
+     Expand button (⤢) — appears on hover of focused tile
+     =========================================================== */
+  .panel-expand-btn {
+    position: absolute; top: 8px; right: 40px; z-index: 3;
+    width: 26px; height: 26px; border-radius: 999px;
+    background: transparent; border: none; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center;
+    opacity: 0;
+    transition: opacity 200ms, background 140ms;
+  }
+  .tile--focused:hover .panel-expand-btn,
+  .tile--focused:focus-within .panel-expand-btn {
+    opacity: 1;
+  }
+  .panel-expand-btn:hover {
+    background: var(--bg-sunken);
+  }
+
+  /* ===========================================================
+     DomainCanvas — full-screen overlay (3rd interaction level)
+     =========================================================== */
+  .domain-canvas {
+    position: fixed; inset: 0; z-index: 100;
+    background: var(--bg-primary);
+    display: flex; flex-direction: column;
+    animation: canvasIn 320ms cubic-bezier(0.32, 0.72, 0, 1);
+    padding: 28px 36px;
+    gap: 18px;
+  }
+  @keyframes canvasIn {
+    from { opacity: 0; transform: scale(0.97); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  .domain-canvas-head {
+    display: flex; align-items: baseline; justify-content: space-between;
+    flex-shrink: 0;
+  }
+  .domain-canvas-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-variation-settings: "SOFT" 50, "WONK" 1, "opsz" 144;
+    font-weight: 500; font-size: 36px;
+    color: var(--text-primary);
+    letter-spacing: -0.02em;
+  }
+  .domain-canvas-title em { font-style: italic; color: var(--accent); }
+  .domain-canvas-close {
+    width: 32px; height: 32px; border-radius: 999px;
+    background: var(--bg-secondary); border: 1px solid var(--border);
+    cursor: pointer; font-size: 20px; line-height: 1;
+    color: var(--text-secondary);
+    display: inline-flex; align-items: center; justify-content: center;
+    transition: background 140ms, border-color 140ms;
+  }
+  .domain-canvas-close:hover { background: var(--bg-sunken); border-color: var(--border-strong); }
+  .domain-canvas-body {
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    gap: 24px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .domain-canvas-sidebar {
+    display: flex; flex-direction: column; gap: 14px;
+    min-height: 0; overflow-y: auto;
+    padding-right: 8px;
+  }
+  .domain-canvas-main {
+    display: flex; flex-direction: column;
+    min-height: 0;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 18px 20px;
+  }
+  .domain-canvas-main .focus-chat { flex: 1 1 auto; min-height: 0; }
+  .canvas-section-title {
+    margin: 12px 0 6px;
+    font-family: var(--font-display);
+    font-style: italic; font-size: 14px; font-weight: 500;
+    color: var(--text-secondary);
+  }
+  .canvas-child-card {
+    padding: 10px 12px;
+    background: var(--bg-secondary); border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 6px;
+  }
+  .canvas-child-name { font-family: var(--font-sans); font-size: 13px; font-weight: 600; color: var(--text-primary); }
+  .canvas-child-continuity {
+    font-family: var(--font-display); font-style: italic;
+    font-size: 12px; color: var(--text-secondary); line-height: 1.4;
+    margin-top: 4px;
+  }
+
+  /* ===========================================================
      Scrollbars — soft
      =========================================================== */
   ::-webkit-scrollbar { width: 8px; height: 8px; }

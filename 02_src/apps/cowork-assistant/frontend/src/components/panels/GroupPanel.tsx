@@ -13,9 +13,10 @@ interface Props {
   messages: ChatMessage[];
   streaming: boolean;
   onSend: (text: string) => void;
+  onExpand?: () => void;
 }
 
-export function GroupPanel({ domain, focused, messages, streaming, onSend }: Props) {
+export function GroupPanel({ domain, focused, messages, streaming, onSend, onExpand }: Props) {
   const scopeChip =
     domain.parent_id && domain.parent_id !== 'global-assistant'
       ? `${domain.parent_id}/${domain.id}`
@@ -25,6 +26,7 @@ export function GroupPanel({ domain, focused, messages, streaming, onSend }: Pro
       <PanelHead
         domain={domain}
         extra={<span className="panel-eyebrow">domain group · {domain.children.length} sub</span>}
+        onExpand={focused ? onExpand : undefined}
       />
       {focused ? (
         <div className="panel-focused-grid panel-focused-grid--group">

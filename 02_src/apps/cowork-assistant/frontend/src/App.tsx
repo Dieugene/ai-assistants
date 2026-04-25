@@ -3,6 +3,7 @@ import { fetchDomains } from '@/api/client';
 import { useDomainChat } from '@/hooks/useDomainChat';
 import { useViewportSize } from '@/hooks/useViewportSize';
 import { PanelFor } from '@/components/panels/PanelFor';
+import { DomainCanvas } from '@/components/canvas/DomainCanvas';
 import { Icon } from '@/components/primitives/Icon';
 import { getVisualClass, isFocusable, renderOrder } from '@/utils/layout';
 import { computeTreemap, type Rect, type ViewState } from '@/utils/treemap';
@@ -10,8 +11,13 @@ import type { Domain } from '@/types/domain';
 
 export default function App() {
   const [focusedId, setFocusedId] = useState<string | null>(null);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const [domains, setDomains] = useState<Domain[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // View mode derived state
+  const viewMode: 'overview' | 'focused' | 'expanded' =
+    expandedId !== null ? 'expanded' : focusedId !== null ? 'focused' : 'overview';
 
   useEffect(() => {
     fetchDomains()
@@ -20,12 +26,19 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const h = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setFocusedId(null);
-    };
-    window.addEventListener('keydown', h);
-    return () => window.removeEventListener('keydown', h);
-  }, []);
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== 'Escape') return;
+      if (expandedId !== null) {
+        setExpandedId(null); // expand → focus
+        return;
+      }
+      if (focusedId !== null) {
+        setFocusedId(null); // focus → overview
+      }
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [focusedId, expandedId]);
 
   const onTileClick = useCallback(
     (d: Domain) => {
@@ -38,8 +51,8 @@ export default function App() {
   const { size: viewport, ref: bentoRef } = useViewportSize();
 
   const view: ViewState = useMemo(
-    () => ({ focusedId, expandedId: null }),
-    [focusedId],
+    () => ({ focusedId, expandedId }),
+    [focusedId, expandedId],
   );
 
   const layout = useMemo(() => {
@@ -53,6 +66,7 @@ export default function App() {
   }, [domains, focusedId]);
 
   const focusedDomain = focusedId ? domains?.find((d) => d.id === focusedId) ?? null : null;
+  const expandedDomain = expandedId ? domains?.find((d) => d.id === expandedId) ?? null : null;
 
   const now = new Date();
   const timeStr = now.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
@@ -60,10 +74,15 @@ export default function App() {
   if (error) return <div style={{ padding: 40, fontFamily: 'sans-serif', color: '#B34D3C' }}>Не удалось загрузить домены: {error}</div>;
   if (!domains) return <div style={{ padding: 40, fontFamily: 'sans-serif' }}>Загружаем домены…</div>;
 
-  const stateName = focusedId === null ? 'overview' : `focus-${focusedId}`;
+  const stateName =
+    viewMode === 'expanded'
+      ? `expand-${expandedId}`
+      : viewMode === 'focused'
+        ? `focus-${focusedId}`
+        : 'overview';
 
   return (
-    <div className="app" data-screen-label={`home-${stateName}`}>
+    <div className="app" data-screen-label={`home-${stateName}`} data-view-mode={viewMode}>
       <header className="top-bar">
         <div className="top-left">
           <span className="brand-mark" />
@@ -71,10 +90,24 @@ export default function App() {
         </div>
         <div className="top-center">
           <span className="state-title">
-            {focusedDomain ? <>focus · <em>{focusedDomain.name}</em></> : 'ровный обзор'}
+            {expandedDomain ? (
+              <>
+                expand · <em>{expandedDomain.name}</em>
+              </>
+            ) : focusedDomain ? (
+              <>
+                focus · <em>{focusedDomain.name}</em>
+              </>
+            ) : (
+              'ровный обзор'
+            )}
           </span>
           <span className="state-note">
-            {focusedDomain ? 'клик по фону или Esc — вернуться' : 'клик по любой панели — focus'}
+            {expandedDomain
+              ? 'Esc — свернуть до focus'
+              : focusedDomain
+                ? 'клик по фону или Esc — вернуться'
+                : 'клик по любой панели — focus'}
           </span>
         </div>
         <div className="top-right">
@@ -98,19 +131,50 @@ export default function App() {
                 dim={!!focusedId && focusedId !== d.id && d.kind !== 'global'}
                 clickable={isFocusable(d)}
                 onClick={() => onTileClick(d)}
+                onExpand={focusedId === d.id ? () => setExpandedId(d.id) : undefined}
               />
             );
           })}
         </div>
       </main>
 
+      {viewMode === 'expanded' && expandedDomain && (
+        <DomainCanvasMount
+          domain={expandedDomain}
+          allDomains={domains}
+          onClose={() => setExpandedId(null)}
+        />
+      )}
+
       <footer className="bottom-hint">
         <span className="hint-key">Esc</span>
-        <span>сбросить фокус</span>
+        <span>{viewMode === 'expanded' ? 'свернуть до focus' : 'сбросить фокус'}</span>
         <span className="hint-sep">·</span>
-        <span>клик по любой панели — focus</span>
+        <span>
+          {viewMode === 'focused' ? 'клик ⤢ — раскрыть' : 'клик по любой панели — focus'}
+        </span>
       </footer>
     </div>
+  );
+}
+
+interface DomainCanvasMountProps {
+  domain: Domain;
+  allDomains: Domain[];
+  onClose: () => void;
+}
+
+function DomainCanvasMount({ domain, allDomains, onClose }: DomainCanvasMountProps) {
+  const { messages, streaming, send } = useDomainChat(domain.id);
+  return (
+    <DomainCanvas
+      domain={domain}
+      allDomains={allDomains}
+      messages={messages}
+      streaming={streaming}
+      onSend={send}
+      onClose={onClose}
+    />
   );
 }
 
@@ -121,9 +185,10 @@ interface TileProps {
   dim: boolean;
   clickable: boolean;
   onClick: () => void;
+  onExpand?: () => void;
 }
 
-function Tile({ domain, rect, focused, dim, clickable, onClick }: TileProps) {
+function Tile({ domain, rect, focused, dim, clickable, onClick, onExpand }: TileProps) {
   const { messages, streaming, send } = useDomainChat(domain.id);
 
   const style: React.CSSProperties = {
@@ -149,7 +214,14 @@ function Tile({ domain, rect, focused, dim, clickable, onClick }: TileProps) {
       data-screen-label={`domain-${domain.id}`}
     >
       <div className="tile-inner">
-        <PanelFor domain={domain} focused={focused} messages={messages} streaming={streaming} onSend={send} />
+        <PanelFor
+          domain={domain}
+          focused={focused}
+          messages={messages}
+          streaming={streaming}
+          onSend={send}
+          onExpand={onExpand}
+        />
       </div>
       {focused && (
         <button

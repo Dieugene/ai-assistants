@@ -11,16 +11,17 @@ interface Props {
   messages: ChatMessage[];
   streaming: boolean;
   onSend: (text: string) => void;
+  onExpand?: () => void;
 }
 
-export function PanelFor({ domain, focused, messages, streaming, onSend }: Props) {
+export function PanelFor({ domain, focused, messages, streaming, onSend, onExpand }: Props) {
   switch (domain.kind) {
     case 'global':
-      return <GlobalAssistantPanel domain={domain} focused={focused} messages={messages} streaming={streaming} onSend={onSend} />;
+      return <GlobalAssistantPanel domain={domain} focused={focused} messages={messages} streaming={streaming} onSend={onSend} onExpand={onExpand} />;
     case 'group':
-      return <GroupPanel domain={domain} focused={focused} messages={messages} streaming={streaming} onSend={onSend} />;
+      return <GroupPanel domain={domain} focused={focused} messages={messages} streaming={streaming} onSend={onSend} onExpand={onExpand} />;
     case 'project':
-      return <ProjectPanel domain={domain} focused={focused} messages={messages} streaming={streaming} onSend={onSend} />;
+      return <ProjectPanel domain={domain} focused={focused} messages={messages} streaming={streaming} onSend={onSend} onExpand={onExpand} />;
     case 'sketch':
       return domain.id === 'infopole' ? <InfopoleSketch domain={domain} /> : <CommunicationsSketch domain={domain} />;
     default:

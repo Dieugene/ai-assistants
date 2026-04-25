@@ -12,16 +12,17 @@ interface Props {
   messages: ChatMessage[];
   streaming: boolean;
   onSend: (text: string) => void;
+  onExpand?: () => void;
 }
 
-export function ProjectPanel({ domain, focused, messages, streaming, onSend }: Props) {
+export function ProjectPanel({ domain, focused, messages, streaming, onSend, onExpand }: Props) {
   const scopeChip =
     domain.parent_id && domain.parent_id !== 'global-assistant'
       ? `${domain.parent_id}/${domain.id}`
       : domain.id;
   return (
     <div className="panel panel--project" data-stale={domain.stale ? '1' : '0'}>
-      <PanelHead domain={domain} />
+      <PanelHead domain={domain} onExpand={focused ? onExpand : undefined} />
       {focused ? (
         <div className="panel-focused-grid">
           <div className="focused-chat-col">

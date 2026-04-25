@@ -12,9 +12,10 @@ interface Props {
   messages: ChatMessage[];
   streaming: boolean;
   onSend: (text: string) => void;
+  onExpand?: () => void;
 }
 
-export function GlobalAssistantPanel({ domain, focused, messages, streaming, onSend }: Props) {
+export function GlobalAssistantPanel({ domain, focused, messages, streaming, onSend, onExpand }: Props) {
   const shown = focused ? messages : messages.slice(-2);
   const scrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -22,7 +23,11 @@ export function GlobalAssistantPanel({ domain, focused, messages, streaming, onS
   }, [messages]);
   return (
     <div className="panel panel--global">
-      <PanelHead domain={domain} extra={<span className="panel-eyebrow">home assistant</span>} />
+      <PanelHead
+        domain={domain}
+        extra={<span className="panel-eyebrow">home assistant</span>}
+        onExpand={focused ? onExpand : undefined}
+      />
       <ContinuityNote>{domain.continuity}</ContinuityNote>
       <div className="global-chat-scroll" ref={scrollRef} onClick={(e) => e.stopPropagation()}>
         {shown.map((m, i) => (
