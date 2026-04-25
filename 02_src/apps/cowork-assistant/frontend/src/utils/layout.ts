@@ -1,7 +1,6 @@
 import type { Domain, DomainKind } from '@/types/domain';
 
-export type Span = { cols: number; rows: number };
-export type Layout = Record<string, Span>;
+export const GLOBAL_ASSISTANT_ID = 'global-assistant';
 
 export type SizeClass = 'compact' | 'standard' | 'wide' | 'hero';
 
@@ -51,54 +50,22 @@ export function isFocusable(d: Domain): boolean {
 }
 
 export function topLevelDomains(all: Domain[]): Domain[] {
-  return all.filter((d) => d.parent_id == null || d.parent_id === 'global-assistant');
+  return all.filter((d) => d.parent_id == null || d.parent_id === GLOBAL_ASSISTANT_ID);
 }
 
 export function childrenOf(all: Domain[], parentId: string): Domain[] {
   return all.filter((d) => d.parent_id === parentId);
 }
 
-// Legacy span-based layouts — used by current App.tsx until Block 4 replaces with treemap.
-export function overviewLayout(domains: Domain[]): Layout {
-  const out: Layout = {};
-  let projectsWide = 0;
-  for (const d of topLevelDomains(domains)) {
-    if (d.kind === 'global' || d.kind === 'group') {
-      out[d.id] = { cols: 4, rows: 3 };
-    } else if (d.kind === 'project') {
-      out[d.id] = projectsWide < 1 ? { cols: 4, rows: 3 } : { cols: 3, rows: 3 };
-      projectsWide += 1;
-    } else if (d.kind === 'sketch') {
-      out[d.id] = { cols: 6, rows: 2 };
-    }
-  }
-  return out;
-}
-
-const SLOTS_FOCUS_LEGACY: Span[] = [
-  { cols: 4, rows: 3 },
-  { cols: 4, rows: 2 },
-  { cols: 2, rows: 2 },
-  { cols: 2, rows: 2 },
-  { cols: 3, rows: 2 },
-  { cols: 3, rows: 2 },
-  { cols: 3, rows: 2 },
-  { cols: 3, rows: 2 },
-];
-
-export function focusLayout(domains: Domain[], focusedId: string): Layout {
-  const focused = domains.find((d) => d.id === focusedId);
-  if (!focused) return {};
-  const out: Layout = { [focusedId]: { cols: 8, rows: 7 } };
-  const others = [...topLevelDomains(domains).filter((d) => d.id !== focusedId)].sort(
-    (a, b) =>
-      KIND_PRIORITY[a.kind] - KIND_PRIORITY[b.kind] ||
-      (a.order ?? 0) - (b.order ?? 0),
-  );
-  for (let i = 0; i < others.length && i < SLOTS_FOCUS_LEGACY.length; i++) {
-    out[others[i].id] = SLOTS_FOCUS_LEGACY[i];
-  }
-  return out;
+/**
+ * Scope label shown under the chat input — "<parent>/<id>" if domain has a
+ * non-global parent, otherwise just "<id>". Single source of truth used by
+ * ProjectPanel, GroupPanel, and DomainCanvas.
+ */
+export function scopeChipFor(d: Domain): string {
+  return d.parent_id && d.parent_id !== GLOBAL_ASSISTANT_ID
+    ? `${d.parent_id}/${d.id}`
+    : d.id;
 }
 
 export function renderOrder(domains: Domain[], focusedId: string | null): Domain[] {

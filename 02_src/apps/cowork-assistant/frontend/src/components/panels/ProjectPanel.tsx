@@ -5,6 +5,7 @@ import { PanelHead } from '@/components/primitives/PanelHead';
 import { ResourceRow } from '@/components/primitives/ResourceRow';
 import { SessionButtons } from '@/components/primitives/SessionButtons';
 import { FocusChat } from '@/components/chat/FocusChat';
+import { scopeChipFor } from '@/utils/layout';
 
 interface Props {
   domain: Domain;
@@ -16,10 +17,7 @@ interface Props {
 }
 
 export function ProjectPanel({ domain, focused, messages, streaming, onSend, onExpand }: Props) {
-  const scopeChip =
-    domain.parent_id && domain.parent_id !== 'global-assistant'
-      ? `${domain.parent_id}/${domain.id}`
-      : domain.id;
+  const scopeChip = scopeChipFor(domain);
   return (
     <div className="panel panel--project" data-stale={domain.stale ? '1' : '0'}>
       <PanelHead domain={domain} onExpand={focused ? onExpand : undefined} />

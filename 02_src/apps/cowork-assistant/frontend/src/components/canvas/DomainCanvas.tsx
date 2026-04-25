@@ -1,5 +1,5 @@
 import type { ChatMessage, Domain } from '@/types/domain';
-import { childrenOf } from '@/utils/layout';
+import { childrenOf, scopeChipFor } from '@/utils/layout';
 import { FocusChat } from '@/components/chat/FocusChat';
 import { ContinuityNote } from '@/components/primitives/ContinuityNote';
 import { ResourceRow } from '@/components/primitives/ResourceRow';
@@ -16,10 +16,7 @@ interface Props {
 
 export function DomainCanvas({ domain, allDomains, messages, streaming, onSend, onClose }: Props) {
   const children = childrenOf(allDomains, domain.id);
-  const scopeChip =
-    domain.parent_id && domain.parent_id !== 'global-assistant'
-      ? `${domain.parent_id}/${domain.id}`
-      : domain.id;
+  const scopeChip = scopeChipFor(domain);
 
   // Render domain name with the LAST word italicised as accent (display flair).
   const words = domain.name.split(' ');
