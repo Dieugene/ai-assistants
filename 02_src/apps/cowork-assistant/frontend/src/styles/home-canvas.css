@@ -301,7 +301,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
     font-style: italic; font-size: 13px; line-height: 1.45;
     color: var(--text-primary); letter-spacing: -0.005em;
     text-wrap: pretty;
+    /* Base safety net: clamp continuity text so it never overflows the tile,
+       regardless of whether a container query matched. */
+    display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    min-width: 0;
   }
+  .continuity { min-width: 0; }
   .panel--sketch .continuity {
     background: transparent; border-left: 2px solid var(--text-muted);
   }
@@ -671,6 +678,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
     .micro-input { display: none; }
     .mini-session { display: none; }
     .sub-grid { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+    /* Sketch-content ужимаем до 2 items — остальные через скролл */
+    .sketch-list li:nth-child(n+3),
+    .sketch-comm .comm-row:nth-child(n+2) { display: none; }
   }
 
   /* ---------- STANDARD (~280-460px) — defaults ----------

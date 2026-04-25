@@ -24,11 +24,13 @@ export type WeightProfile = {
   parentSibling: number;
 };
 
+// Tuned so focused tile takes ~50% area and siblings each get ~5-7%
+// (vs old 24:1 ratio that made siblings unreadably narrow).
 export const NATURAL_WEIGHT: Record<DomainKind, WeightProfile> = {
-  global: { overview: 4, focusedSelf: 24, siblingOfFocused: 1, parentSibling: 0.5 },
-  group: { overview: 4, focusedSelf: 24, siblingOfFocused: 1, parentSibling: 0.5 },
-  project: { overview: 3, focusedSelf: 18, siblingOfFocused: 1, parentSibling: 0.5 },
-  sketch: { overview: 1.5, focusedSelf: 0, siblingOfFocused: 1, parentSibling: 0.5 },
+  global: { overview: 4, focusedSelf: 14, siblingOfFocused: 1.5, parentSibling: 0.7 },
+  group: { overview: 4, focusedSelf: 14, siblingOfFocused: 1.5, parentSibling: 0.7 },
+  project: { overview: 3, focusedSelf: 12, siblingOfFocused: 1.5, parentSibling: 0.7 },
+  sketch: { overview: 1.5, focusedSelf: 0, siblingOfFocused: 1.5, parentSibling: 0.7 },
 };
 
 export function pickSizeClass(width: number, height: number): SizeClass {
