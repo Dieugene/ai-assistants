@@ -51,11 +51,11 @@ export type FocusBounds = {
 export function focusBoundsFor(kind: DomainKind, viewportH: number): FocusBounds {
   switch (kind) {
     case 'global':
-      return { minW: 360, maxW: 540, minH: 400, maxH: Math.max(400, viewportH * 0.95) };
+      return { minW: 360, maxW: 540, minH: 280, maxH: Math.max(280, viewportH * 0.95) };
     case 'group':
       return { minW: 480, maxW: 900, minH: 400, maxH: Math.max(400, viewportH * 0.9) };
     case 'project':
-      return { minW: 480, maxW: 760, minH: 360, maxH: Math.max(360, viewportH * 0.9) };
+      return { minW: 480, maxW: 760, minH: 240, maxH: Math.max(240, viewportH * 0.9) };
     case 'sketch':
       // sketch не focusable, но defensive default чтобы ничего не падало
       return { minW: 320, maxW: 600, minH: 240, maxH: Math.max(240, viewportH * 0.8) };

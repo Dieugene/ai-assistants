@@ -149,7 +149,7 @@ describe('computeTreemap — content-aware focus', () => {
     );
     const focused = layout.get('p1')!;
     expect(focused.w).toBe(480); // project minW
-    expect(focused.h).toBe(360); // project minH
+    expect(focused.h).toBe(240); // project minH
   });
 
   it('siblings packed into right strip beside focused', () => {

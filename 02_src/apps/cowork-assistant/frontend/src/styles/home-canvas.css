@@ -180,6 +180,36 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
     flex: 0 0 auto;
     max-height: 200px;
   }
+  /* ===========================================================
+     Inc 5 content-aware focus follow-up: после measurement
+     focused-плитка получает корректный outer bbox, но внутри
+     осталось flex: 1 1 auto на .focus-chat-scroll/.panel/etc. —
+     они растягивались до maxH, создавая пустоту под chat input.
+     Применяем 'snug' rules permanently для .tile--focused, чтобы
+     внутренние блоки не «надували» tile сверх его natural-content.
+     =========================================================== */
+  .tile--focused .panel {
+    height: auto;
+    min-height: 0;
+  }
+  .tile--focused .panel-focused-grid,
+  .tile--focused .panel-focused-grid--group {
+    grid-auto-rows: min-content;
+    align-content: start;
+  }
+  .tile--focused .focus-chat,
+  .tile--focused .focus-chat-scroll {
+    flex: 0 1 auto;
+  }
+  .tile--focused .global-chat-scroll {
+    flex: 0 1 auto;
+  }
+  .tile--focused .focused-meta-col {
+    overflow-y: visible;
+  }
+  .tile--focused .sub-grid--expanded {
+    flex: 0 1 auto;
+  }
   /* ---------- Visual treatment by kind (Inc 5 Block 6) ---------- */
   /* Global → hero: warm bg, accent border, Display Serif accent */
   .tile--global {
