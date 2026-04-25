@@ -480,9 +480,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
 
   /* Focus chat inline (inside focused project/group panels) */
   .focus-chat {
-    margin-top: 4px;
-    padding-top: 12px;
-    border-top: 1px dashed var(--border);
     display: flex; flex-direction: column; gap: 10px;
     flex: 1 1 auto; min-height: 140px;
   }
@@ -490,6 +487,43 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
     flex: 1; min-height: 0; overflow-y: auto;
     display: flex; flex-direction: column; gap: 10px;
     padding-right: 2px;
+  }
+  /* Inc 5 Block 3: split-layout focused panel — chat upper-left,
+     meta-блоки справа. Chat — приоритетный блок. */
+  .panel-focused-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: 16px;
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+  }
+  .panel-focused-grid--group {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  }
+  .focused-chat-col {
+    display: flex; flex-direction: column;
+    min-height: 0; min-width: 0;
+  }
+  .focused-meta-col {
+    display: flex; flex-direction: column; gap: 10px;
+    min-height: 0; min-width: 0;
+    overflow-y: auto;
+  }
+  /* На узких focused-панелях split падает в одну колонку (chat сверху, meta снизу).
+     Срабатывает container query на .tile (container-type: size). */
+  @container (max-width: 460px) {
+    .panel-focused-grid,
+    .panel-focused-grid--group {
+      grid-template-columns: 1fr;
+      grid-template-rows: minmax(0, 1.4fr) minmax(0, 1fr);
+    }
+    .focused-meta-col { max-height: 50%; }
+  }
+  /* В split-layout sub-grid внутри meta-col — компактнее, фиксированный max-height */
+  .focused-meta-col .sub-grid--expanded {
+    max-height: none;
+    flex: 1 1 auto;
   }
 
   /* ===========================================================

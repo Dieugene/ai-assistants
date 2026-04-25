@@ -18,20 +18,31 @@ export function ProjectPanel({ domain, focused, messages, streaming, onSend }: P
   return (
     <div className="panel panel--project" data-stale={domain.stale ? '1' : '0'}>
       <PanelHead domain={domain} />
-      <ContinuityNote>{domain.continuity}</ContinuityNote>
-      <div className="panel-body">
-        <ResourceRow domain={domain} />
-        <SessionButtons sessions={domain.sessions} />
-      </div>
       {focused ? (
-        <FocusChat
-          messages={messages}
-          streaming={streaming}
-          onSend={onSend}
-          placeholder={`спросить у ${domain.name}…`}
-        />
+        <div className="panel-focused-grid">
+          <div className="focused-chat-col">
+            <FocusChat
+              messages={messages}
+              streaming={streaming}
+              onSend={onSend}
+              placeholder={`спросить у ${domain.name}…`}
+            />
+          </div>
+          <div className="focused-meta-col">
+            <ContinuityNote>{domain.continuity}</ContinuityNote>
+            <ResourceRow domain={domain} />
+            <SessionButtons sessions={domain.sessions} />
+          </div>
+        </div>
       ) : (
-        <MicroInput placeholder={`сказать ${domain.name}…`} onSend={onSend} />
+        <>
+          <ContinuityNote>{domain.continuity}</ContinuityNote>
+          <div className="panel-body">
+            <ResourceRow domain={domain} />
+            <SessionButtons sessions={domain.sessions} />
+          </div>
+          <MicroInput placeholder={`сказать ${domain.name}…`} onSend={onSend} />
+        </>
       )}
     </div>
   );

@@ -18,28 +18,44 @@ interface Props {
 export function GroupPanel({ domain, focused, messages, streaming, onSend }: Props) {
   return (
     <div className="panel panel--group">
-      <PanelHead domain={domain} extra={<span className="panel-eyebrow">domain group · {domain.children.length} sub</span>} />
-      <ContinuityNote>{domain.continuity}</ContinuityNote>
-      {focused && (
-        <div className="panel-body">
-          <ResourceRow domain={domain} />
-          <SessionButtons shared={domain.sessionShared ?? null} />
-        </div>
-      )}
-      <div className="sub-grid" data-focused={focused ? '1' : '0'}>
-        {domain.children.map((ch) => (
-          <MiniProject key={ch.id} sub={ch} expanded={focused} />
-        ))}
-      </div>
-      {!focused && (
-        <div className="panel-body panel-body--tight">
-          <SessionButtons shared={domain.sessionShared ?? null} />
-        </div>
-      )}
+      <PanelHead
+        domain={domain}
+        extra={<span className="panel-eyebrow">domain group · {domain.children.length} sub</span>}
+      />
       {focused ? (
-        <FocusChat messages={messages} streaming={streaming} onSend={onSend} placeholder={`спросить у ${domain.name}…`} />
+        <div className="panel-focused-grid panel-focused-grid--group">
+          <div className="focused-chat-col">
+            <FocusChat
+              messages={messages}
+              streaming={streaming}
+              onSend={onSend}
+              placeholder={`спросить у ${domain.name}…`}
+            />
+          </div>
+          <div className="focused-meta-col">
+            <ContinuityNote>{domain.continuity}</ContinuityNote>
+            <ResourceRow domain={domain} />
+            <SessionButtons shared={domain.sessionShared ?? null} />
+            <div className="sub-grid sub-grid--expanded" data-focused="1">
+              {domain.children.map((ch) => (
+                <MiniProject key={ch.id} sub={ch} expanded={true} />
+              ))}
+            </div>
+          </div>
+        </div>
       ) : (
-        <MicroInput placeholder={`сказать ${domain.name}…`} onSend={onSend} />
+        <>
+          <ContinuityNote>{domain.continuity}</ContinuityNote>
+          <div className="sub-grid" data-focused="0">
+            {domain.children.map((ch) => (
+              <MiniProject key={ch.id} sub={ch} expanded={false} />
+            ))}
+          </div>
+          <div className="panel-body panel-body--tight">
+            <SessionButtons shared={domain.sessionShared ?? null} />
+          </div>
+          <MicroInput placeholder={`сказать ${domain.name}…`} onSend={onSend} />
+        </>
       )}
     </div>
   );
