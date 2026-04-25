@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { fetchDomains } from '@/api/client';
-import { useFLIP } from '@/hooks/useFLIP';
 import { useDomainChat } from '@/hooks/useDomainChat';
 import { useViewportSize } from '@/hooks/useViewportSize';
 import { PanelFor } from '@/components/panels/PanelFor';
@@ -27,8 +26,6 @@ export default function App() {
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
   }, []);
-
-  const register = useFLIP(focusedId);
 
   const onTileClick = useCallback(
     (d: Domain) => {
@@ -100,7 +97,6 @@ export default function App() {
                 focused={focusedId === d.id}
                 dim={!!focusedId && focusedId !== d.id && d.kind !== 'global'}
                 clickable={isFocusable(d)}
-                register={register}
                 onClick={() => onTileClick(d)}
               />
             );
@@ -124,11 +120,10 @@ interface TileProps {
   focused: boolean;
   dim: boolean;
   clickable: boolean;
-  register: (id: string, el: HTMLElement | null) => void;
   onClick: () => void;
 }
 
-function Tile({ domain, rect, focused, dim, clickable, register, onClick }: TileProps) {
+function Tile({ domain, rect, focused, dim, clickable, onClick }: TileProps) {
   const { messages, streaming, send } = useDomainChat(domain.id);
 
   const style: React.CSSProperties = {
@@ -140,7 +135,6 @@ function Tile({ domain, rect, focused, dim, clickable, register, onClick }: Tile
 
   return (
     <div
-      ref={(el) => register(domain.id, el)}
       className={
         'tile' +
         ` tile--${getVisualClass(domain)}` +

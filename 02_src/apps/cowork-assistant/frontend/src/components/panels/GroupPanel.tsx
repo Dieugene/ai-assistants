@@ -38,7 +38,7 @@ export function GroupPanel({ domain, focused, messages, streaming, onSend }: Pro
             <SessionButtons shared={domain.sessionShared ?? null} />
             <div className="sub-grid sub-grid--expanded" data-focused="1">
               {domain.children.map((ch) => (
-                <MiniProject key={ch.id} sub={ch} expanded={true} />
+                <MiniPanel key={ch.id} sub={ch} density="expanded" />
               ))}
             </div>
           </div>
@@ -48,7 +48,7 @@ export function GroupPanel({ domain, focused, messages, streaming, onSend }: Pro
           <ContinuityNote>{domain.continuity}</ContinuityNote>
           <div className="sub-grid" data-focused="0">
             {domain.children.map((ch) => (
-              <MiniProject key={ch.id} sub={ch} expanded={false} />
+              <MiniPanel key={ch.id} sub={ch} density="compact" />
             ))}
           </div>
           <div className="panel-body panel-body--tight">
@@ -61,9 +61,11 @@ export function GroupPanel({ domain, focused, messages, streaming, onSend }: Pro
   );
 }
 
-function MiniProject({ sub, expanded }: { sub: SubDomain; expanded: boolean }) {
+type Density = 'compact' | 'expanded';
+
+function MiniPanel({ sub, density }: { sub: SubDomain; density: Density }) {
   return (
-    <div className={'mini ' + (expanded ? 'mini--expanded' : '')} onClick={(e) => e.stopPropagation()}>
+    <div className={`mini mini--${density}`} onClick={(e) => e.stopPropagation()}>
       <div className="mini-head">
         <div className="mini-name">{sub.name}</div>
         {sub.session && (
@@ -73,7 +75,7 @@ function MiniProject({ sub, expanded }: { sub: SubDomain; expanded: boolean }) {
           </span>
         )}
       </div>
-      {expanded && (
+      {density === 'expanded' && (
         <>
           <div className="mini-continuity">{sub.continuity}</div>
           <div className="mini-meta">
