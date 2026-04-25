@@ -34,6 +34,7 @@ export interface Domain {
   name: string;
   continuity: string;
   systemPrompt?: string | null;
+  parent_id?: string | null;
   paths: FolderChip[];
   github?: string | null;
   deploys: Deploy[];
@@ -43,6 +44,7 @@ export interface Domain {
   children: SubDomain[];
   subtitle?: string | null;
   items: unknown[];
+  order?: number;
 }
 
 export interface ChatMessage {
