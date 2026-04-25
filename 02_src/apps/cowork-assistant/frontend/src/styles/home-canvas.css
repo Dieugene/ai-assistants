@@ -471,15 +471,26 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
     max-width: 100%;
   }
 
-  /* Focus chat inline (inside focused project/group panels) */
+  /* Focus chat inline (inside focused project/group panels).
+     Inc 5 Block 5: chat не растягивается на пустой истории — flex 0 1 auto;
+     scroll-zone внутри сама забирает свободное место. */
   .focus-chat {
     display: flex; flex-direction: column; gap: 10px;
-    flex: 1 1 auto; min-height: 140px;
+    flex: 1 1 auto; min-height: 0;
   }
   .focus-chat-scroll {
-    flex: 1; min-height: 0; overflow-y: auto;
+    flex: 1 1 auto; min-height: 0; overflow-y: auto;
     display: flex; flex-direction: column; gap: 10px;
     padding-right: 2px;
+  }
+  /* Пустая история chat → input не приклеен ко дну (margin-top: 0
+     вместо auto), а сама scroll-zone не занимает места. */
+  .focus-chat-scroll:empty {
+    flex: 0 0 0;
+    min-height: 0;
+  }
+  .focus-chat-scroll:empty + .chat-input {
+    margin-top: 0;
   }
   /* Inc 5 Block 3: split-layout focused panel — chat upper-left,
      meta-блоки справа. Chat — приоритетный блок. */
@@ -503,20 +514,20 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
     min-height: 0; min-width: 0;
     overflow-y: auto;
   }
-  /* На узких focused-панелях split падает в одну колонку (chat сверху, meta снизу).
-     Срабатывает container query на .tile (container-type: size). */
-  @container (max-width: 460px) {
+  /* В split-layout sub-grid внутри meta-col — компактнее, фиксированный max-height */
+  .focused-meta-col .sub-grid--expanded {
+    max-height: none;
+    flex: 1 1 auto;
+  }
+  /* Split → одна колонка ниже WIDE breakpoint (см. матрицу container queries).
+     Согласовано с COMPACT/STANDARD: при <460w нет места под две колонки. */
+  @container (max-width: 459px) {
     .panel-focused-grid,
     .panel-focused-grid--group {
       grid-template-columns: 1fr;
       grid-template-rows: minmax(0, 1.4fr) minmax(0, 1fr);
     }
     .focused-meta-col { max-height: 50%; }
-  }
-  /* В split-layout sub-grid внутри meta-col — компактнее, фиксированный max-height */
-  .focused-meta-col .sub-grid--expanded {
-    max-height: none;
-    flex: 1 1 auto;
   }
 
   /* ===========================================================
@@ -560,57 +571,64 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
   }
 
   /* ===========================================================
-     Container queries — adapt density to panel size.
-     container-type: size lets us query both width and height.
+     Container queries — 4-уровневая матрица плотности.
+     container-type: size позволяет запрашивать и width, и height.
+     Уровни: COMPACT | STANDARD (default) | WIDE | HERO + height-tweaks.
+     Адаптация по реальному рендер-размеру плитки (треемап).
      =========================================================== */
-  @container (max-width: 260px) {
-    .panel-head .panel-eyebrow { display: none; }
-    .resource { font-size: 9px; padding: 2px 6px; }
-    .session-btn { font-size: 10px; padding: 4px 8px; }
-    .continuity-text { font-size: 12px; }
-    .sub-grid { grid-template-columns: 1fr 1fr; }
-    .mini-session { display: none; }
-  }
-  @container (max-width: 200px) {
-    .sub-grid { grid-template-columns: 1fr; }
-    .resources { display: none; }
-    .panel-stale-chip { display: none; }
-  }
-  /* Short panels: aggressively drop secondary content.
-     Thresholds tuned so panel content never exceeds container height. */
-  @container (max-height: 320px) {
+
+  /* ---------- COMPACT (≤280w ИЛИ ≤240h) ---------- */
+  /* Скрываем вторичный chrome, ужимаем шрифты и паддинги. */
+  @container (max-width: 280px), (max-height: 240px) {
     .panel { padding: 12px 14px; gap: 8px; }
+    .panel-title { font-size: 14px; }
+    .panel-eyebrow { display: none; }
+    .panel-stale-chip { display: none; }
     .continuity { padding: 8px 10px; }
-    .continuity-text { font-size: 12px; line-height: 1.4; -webkit-line-clamp: 3; display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
+    .continuity-text {
+      font-size: 12px; line-height: 1.4;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
     .panel-body { gap: 6px; }
-    .sessions-row .session-btn:nth-child(n+2) { display: none; } /* only first session */
-    /* resources: wrap & clip second row if any */
-    .resources { max-height: 22px; overflow: hidden; }
-  }
-  @container (max-height: 260px) {
     .resources { display: none; }
-    .micro-input { display: none; }
-    .global-footer { display: none; }
-    .chat-input { display: none; }
-  }
-  @container (max-height: 200px) {
-    .continuity-text { -webkit-line-clamp: 2; }
     .sessions-row { display: none; }
-    .panel-body { display: none; }
+    .micro-input { display: none; }
+    .mini-session { display: none; }
+    .sub-grid { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+  }
+
+  /* ---------- STANDARD (~280-460px) — defaults ----------
+     Базовые стили panel/sub-grid/continuity действуют сами по себе. */
+
+  /* ---------- WIDE (≥460w) ---------- */
+  @container (min-width: 460px) {
+    .panel-title { font-size: 19px; }
+    .continuity-text {
+      font-size: 14px; line-height: 1.5;
+      display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .sub-grid { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+  }
+
+  /* ---------- HERO (≥640w) — для широких focused-плиток ---------- */
+  @container (min-width: 640px) {
+    .panel-title { font-size: 24px; }
+    .continuity-text { font-size: 16px; line-height: 1.5; }
+  }
+
+  /* ---------- Height-driven compactness ---------- */
+  /* Короткие панели: одна строка continuity, одна сессия видна. */
+  @container (max-height: 200px) {
+    .continuity-text { -webkit-line-clamp: 1; }
+    .sessions-row .session-btn:nth-child(n+2) { display: none; }
     .global-chat-scroll { display: none; }
   }
-  @container (max-height: 150px) {
-    .continuity-text { -webkit-line-clamp: 1; }
+  /* Очень короткие: continuity и eyebrow не помещаются. */
+  @container (max-height: 140px) {
+    .continuity { display: none; }
     .panel-eyebrow { display: none; }
-  }
-  /* Wide tall panels — amp up */
-  @container (min-width: 520px) {
-    .panel-title { font-size: 22px; }
-    .continuity-text { font-size: 15px; }
-  }
-  @container (min-width: 700px) {
-    .panel-title { font-size: 26px; }
-    .continuity-text { font-size: 16px; line-height: 1.5; }
   }
 
   /* ===========================================================
