@@ -119,22 +119,23 @@ export default function App() {
 
       <main className="canvas">
         <div className="bento" ref={bentoRef}>
-          {order.map((d) => {
-            const rect = layout.get(d.id);
-            if (!rect) return null;
-            return (
-              <Tile
-                key={d.id}
-                domain={d}
-                rect={rect}
-                focused={focusedId === d.id}
-                dim={!!focusedId && focusedId !== d.id && d.kind !== 'global'}
-                clickable={isFocusable(d)}
-                onClick={() => onTileClick(d)}
-                onExpand={focusedId === d.id ? () => setExpandedId(d.id) : undefined}
-              />
-            );
-          })}
+          {viewMode !== 'expanded' &&
+            order.map((d) => {
+              const rect = layout.get(d.id);
+              if (!rect) return null;
+              return (
+                <Tile
+                  key={d.id}
+                  domain={d}
+                  rect={rect}
+                  focused={focusedId === d.id}
+                  dim={!!focusedId && focusedId !== d.id && d.kind !== 'global'}
+                  clickable={isFocusable(d)}
+                  onClick={() => onTileClick(d)}
+                  onExpand={focusedId === d.id ? () => setExpandedId(d.id) : undefined}
+                />
+              );
+            })}
         </div>
       </main>
 

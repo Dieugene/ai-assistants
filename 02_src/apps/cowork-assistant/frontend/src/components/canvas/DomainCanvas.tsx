@@ -26,6 +26,8 @@ export function DomainCanvas({ domain, allDomains, messages, streaming, onSend, 
   return (
     <div
       className="domain-canvas"
+      role="dialog"
+      aria-modal="true"
       data-screen-label={`canvas-${domain.id}`}
       onClick={(e) => e.stopPropagation()}
     >
