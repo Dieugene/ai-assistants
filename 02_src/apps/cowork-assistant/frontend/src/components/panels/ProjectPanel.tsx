@@ -15,6 +15,10 @@ interface Props {
 }
 
 export function ProjectPanel({ domain, focused, messages, streaming, onSend }: Props) {
+  const scopeChip =
+    domain.parent_id && domain.parent_id !== 'global-assistant'
+      ? `${domain.parent_id}/${domain.id}`
+      : domain.id;
   return (
     <div className="panel panel--project" data-stale={domain.stale ? '1' : '0'}>
       <PanelHead domain={domain} />
@@ -25,7 +29,8 @@ export function ProjectPanel({ domain, focused, messages, streaming, onSend }: P
               messages={messages}
               streaming={streaming}
               onSend={onSend}
-              placeholder={`спросить у ${domain.name}…`}
+              placeholder="чем занимаемся?"
+              scopeChip={scopeChip}
             />
           </div>
           <div className="focused-meta-col">

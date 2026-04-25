@@ -16,6 +16,10 @@ interface Props {
 }
 
 export function GroupPanel({ domain, focused, messages, streaming, onSend }: Props) {
+  const scopeChip =
+    domain.parent_id && domain.parent_id !== 'global-assistant'
+      ? `${domain.parent_id}/${domain.id}`
+      : domain.id;
   return (
     <div className="panel panel--group">
       <PanelHead
@@ -29,7 +33,8 @@ export function GroupPanel({ domain, focused, messages, streaming, onSend }: Pro
               messages={messages}
               streaming={streaming}
               onSend={onSend}
-              placeholder={`спросить у ${domain.name}…`}
+              placeholder="что в фокусе?"
+              scopeChip={scopeChip}
             />
           </div>
           <div className="focused-meta-col">

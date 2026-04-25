@@ -434,6 +434,18 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
   .panel--global .msg--assistant .msg-bubble { background: var(--bg-primary); }
 
   /* Chat input */
+  .chat-input-wrap {
+    display: flex; flex-direction: column; gap: 4px;
+    flex-shrink: 0;
+  }
+  .chat-scope-chip {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-family: var(--font-mono); font-size: 10px;
+    color: var(--text-muted);
+    padding: 2px 7px; border-radius: 999px;
+    background: var(--bg-sunken); border: 1px solid var(--border);
+    align-self: flex-start;
+  }
   .chat-input {
     flex-shrink: 0;
     display: flex; align-items: flex-end; gap: 6px;
@@ -551,7 +563,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
     flex: 0 0 0;
     min-height: 0;
   }
-  .focus-chat-scroll:empty + .chat-input {
+  .focus-chat-scroll:empty + .chat-input,
+  .focus-chat-scroll:empty + .chat-input-wrap {
     margin-top: 0;
   }
   /* Inc 5 Block 3: split-layout focused panel — chat upper-left,
