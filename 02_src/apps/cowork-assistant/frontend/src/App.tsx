@@ -5,7 +5,7 @@ import { useDomainChat } from '@/hooks/useDomainChat';
 import { useViewportSize } from '@/hooks/useViewportSize';
 import { PanelFor } from '@/components/panels/PanelFor';
 import { Icon } from '@/components/primitives/Icon';
-import { isFocusable, renderOrder } from '@/utils/layout';
+import { getVisualClass, isFocusable, renderOrder } from '@/utils/layout';
 import { computeTreemap, type Rect, type ViewState } from '@/utils/treemap';
 import type { Domain } from '@/types/domain';
 
@@ -143,7 +143,7 @@ function Tile({ domain, rect, focused, dim, clickable, register, onClick }: Tile
       ref={(el) => register(domain.id, el)}
       className={
         'tile' +
-        ` tile--${domain.kind}` +
+        ` tile--${getVisualClass(domain)}` +
         (focused ? ' tile--focused' : '') +
         (dim ? ' tile--dim' : '') +
         (clickable ? ' tile--clickable' : '')

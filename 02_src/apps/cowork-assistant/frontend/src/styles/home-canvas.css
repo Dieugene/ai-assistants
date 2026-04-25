@@ -124,15 +124,65 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
     box-shadow: var(--shadow-focus);
     z-index: 2;
   }
+  /* ---------- Visual treatment by kind (Inc 5 Block 6) ---------- */
+  /* Global → hero: warm bg, accent border, Display Serif accent */
   .tile--global {
     background: var(--bg-elevated);
-    border-color: var(--border-strong);
+    border-color: var(--accent-soft);
+    box-shadow: var(--shadow-2);
   }
+  .tile--global .panel-title {
+    font-variation-settings: "SOFT" 60, "WONK" 1, "opsz" 144;
+  }
+  .tile--global .panel-title em {
+    color: var(--accent);
+    font-style: italic;
+  }
+
+  /* Project with paths → standard work card (default styles, no override) */
+
+  /* Group with paths → standard (default) */
+
+  /* Sketch → infra treatment, lowercase mono title, приглушённый */
   .tile--sketch {
-    background: var(--bg-primary);
+    background: transparent;
     border-style: dashed;
     border-color: var(--border);
+    box-shadow: none;
   }
+  .tile--sketch .panel-title {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    letter-spacing: 0.02em;
+    text-transform: lowercase;
+  }
+  .tile--sketch .continuity {
+    background: transparent;
+    border-left: 2px solid var(--text-muted);
+    padding: 6px 10px;
+  }
+  .tile--sketch .continuity-text {
+    font-style: normal;
+    font-family: var(--font-sans);
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  /* Infra (project/group без paths) — близко к sketch, но не такой "приглушённый" */
+  .tile--infra {
+    background: var(--bg-primary);
+    border-color: var(--border);
+    border-style: dashed;
+  }
+  .tile--infra .panel-title {
+    font-family: var(--font-sans);
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-secondary);
+  }
+
   .tile--project[data-stale="1"] { background: var(--bg-primary); }
   .tile--dim {
     opacity: 0.7;

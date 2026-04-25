@@ -5,6 +5,19 @@ export type Layout = Record<string, Span>;
 
 export type SizeClass = 'compact' | 'standard' | 'wide' | 'hero';
 
+export type VisualClass = 'global' | 'project' | 'group' | 'sketch' | 'infra';
+
+/**
+ * Visual treatment class for a domain. Differs from `kind` in that
+ * config-only domains (project/group with empty paths) get the 'infra'
+ * treatment — they describe infrastructure, not work.
+ */
+export function getVisualClass(d: Domain): VisualClass {
+  if (d.kind === 'sketch') return 'sketch';
+  if (d.kind !== 'global' && (!d.paths || d.paths.length === 0)) return 'infra';
+  return d.kind;
+}
+
 export type WeightProfile = {
   overview: number;
   focusedSelf: number;

@@ -4,6 +4,7 @@ import {
   topLevelDomains,
   childrenOf,
   NATURAL_WEIGHT,
+  getVisualClass,
 } from '@/utils/layout';
 import type { Domain } from '@/types/domain';
 
@@ -119,5 +120,64 @@ describe('childrenOf', () => {
   it('returns empty array when no children', () => {
     const ds = [makeDomain({ id: 'lonely', kind: 'project', name: 'L' })];
     expect(childrenOf(ds, 'lonely')).toEqual([]);
+  });
+});
+
+describe('getVisualClass', () => {
+  it('sketch domain → sketch', () => {
+    const d = makeDomain({ id: 's', kind: 'sketch', name: 'Инфополе' });
+    expect(getVisualClass(d)).toBe('sketch');
+  });
+
+  it('sketch domain with paths still → sketch (sketch wins)', () => {
+    const d = makeDomain({
+      id: 's',
+      kind: 'sketch',
+      name: 'Sketch',
+      paths: [{ label: 'p', path: '/x', kind: 'code' }],
+    });
+    expect(getVisualClass(d)).toBe('sketch');
+  });
+
+  it('project with empty paths → infra', () => {
+    const d = makeDomain({ id: 'p', kind: 'project', name: 'P', paths: [] });
+    expect(getVisualClass(d)).toBe('infra');
+  });
+
+  it('project with paths → project', () => {
+    const d = makeDomain({
+      id: 'p',
+      kind: 'project',
+      name: 'P',
+      paths: [{ label: 'src', path: '/srv', kind: 'code' }],
+    });
+    expect(getVisualClass(d)).toBe('project');
+  });
+
+  it('group with empty paths → infra', () => {
+    const d = makeDomain({ id: 'g', kind: 'group', name: 'G', paths: [] });
+    expect(getVisualClass(d)).toBe('infra');
+  });
+
+  it('group with paths → group', () => {
+    const d = makeDomain({
+      id: 'g',
+      kind: 'group',
+      name: 'G',
+      paths: [{ label: 'docs', path: '/d', kind: 'docs' }],
+    });
+    expect(getVisualClass(d)).toBe('group');
+  });
+
+  it('global always → global (regardless of paths)', () => {
+    const dEmpty = makeDomain({ id: 'gl', kind: 'global', name: 'GL', paths: [] });
+    const dWith = makeDomain({
+      id: 'gl2',
+      kind: 'global',
+      name: 'GL',
+      paths: [{ label: 'src', path: '/x', kind: 'code' }],
+    });
+    expect(getVisualClass(dEmpty)).toBe('global');
+    expect(getVisualClass(dWith)).toBe('global');
   });
 });
