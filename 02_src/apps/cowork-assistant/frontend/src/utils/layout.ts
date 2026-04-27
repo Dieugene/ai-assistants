@@ -53,7 +53,10 @@ export function focusBoundsFor(kind: DomainKind, viewportH: number): FocusBounds
     case 'global':
       return { minW: 360, maxW: 540, minH: 280, maxH: Math.max(280, viewportH * 0.95) };
     case 'group':
-      return { minW: 480, maxW: 900, minH: 400, maxH: Math.max(400, viewportH * 0.9) };
+      // minH=240 (как у project): когда дети группы рассыпаются как scatter siblings,
+      // в meta-col остаётся только continuity, и старый minH=400 раздувал панель,
+      // оставляя ~240px пустоты снизу. content-aware clamp вернёт натуральный размер.
+      return { minW: 480, maxW: 900, minH: 240, maxH: Math.max(240, viewportH * 0.9) };
     case 'project':
       return { minW: 480, maxW: 760, minH: 240, maxH: Math.max(240, viewportH * 0.9) };
     case 'sketch':
