@@ -65,8 +65,14 @@ export function GroupPanel({ domain, focused, messages, streaming, onSend, onExp
           <ContinuityNote>{domain.continuity}</ContinuityNote>
           {children.length > 0 && (
             <div className="sub-grid" data-focused="0">
+              {/* Раньше density='compact' — но при scatter рост sub-grid
+                  через grid-auto-rows: 1fr раздувал ячейки, и compact-карточки
+                  (только name + session-chip) выглядели пустыми. Используем
+                  expanded — добавляются continuity и чип пути, заполняя ячейки
+                  полезным контентом. Если ячейка маленькая, container queries
+                  всё равно подрежут что нужно. */}
               {children.map((ch) => (
-                <MiniPanel key={ch.id} sub={ch} density="compact" />
+                <MiniPanel key={ch.id} sub={ch} density="expanded" />
               ))}
             </div>
           )}
