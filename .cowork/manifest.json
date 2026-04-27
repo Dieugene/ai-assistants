@@ -5,7 +5,7 @@
   "name": "ai-assistants",
   "continuity": "Монорепо ассистентов. Сейчас активен cowork-assistant — собираем прототип. В search-assistant ждёт публикация образа в ghcr.io.",
   "systemPrompt": "Ты — ассистент монорепо ai-assistants. В нём лежат суб-проекты: cowork-assistant, search-assistant, listing-assistant, assistant-core. Отвечай в контексте всего монорепо.",
-  "parent_id": null,
+  "parent_id": "razrabotka",
   "paths": [
     {
       "label": "D:\\_workspace\\ai-assistants",
