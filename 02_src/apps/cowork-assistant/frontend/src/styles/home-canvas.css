@@ -152,6 +152,18 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
        и падает на min-height. После measuring контейнер-кверис снова включаются. */
     container-type: normal;
   }
+  /* Container queries отключены вместе с container-type, поэтому базовые
+     правила continuity-text (font 13px / line-clamp 4) выигрывают над
+     WIDE/HERO правилами, которые сработают на positioned-кадре. Разница
+     в высоте continuity (~34px) приводит к под-измерению tile.h на ~30px,
+     и финальный rect клипает контент по низу. Жёстко задаём WIDE/HERO
+     rules для measuring, чтобы измерение совпадало с финальным рендером
+     (focused-плитки project/group всегда ≥480w → WIDE; ≥640w → HERO). */
+  .tile--measuring .panel-title { font-size: 24px; }
+  .tile--measuring .continuity-text {
+    font-size: 16px; line-height: 1.5;
+    -webkit-line-clamp: 3;
+  }
   .tile--measuring .tile-inner {
     position: static;
     inset: auto;
