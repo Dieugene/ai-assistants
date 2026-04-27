@@ -586,16 +586,16 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
   .sub-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-    /* Когда rect плитки много больше контента (e.g., razrabotka в right region
-       при focus на инфополе), без auto-rows ряды остаются на content-height и
-       накапливают пустоту снизу. minmax(80, 1fr) даёт рядам растягиваться,
-       заполняя свободное место равномерно. */
-    grid-auto-rows: minmax(80px, 1fr);
     gap: 6px;
     min-height: 0;
     flex: 1 1 auto;
     overflow: hidden;
-    align-content: stretch;
+    /* Ряды держим на content-height (карточки не должны раздуваться
+       и зиять пустотой внутри). Если у sub-grid большой rect (razrabotka
+       в right region при focus на инфополе), излишек распределяем через
+       space-evenly — равные интервалы между рядами вместо одной большой
+       зоны снизу. */
+    align-content: space-evenly;
   }
   .sub-grid[data-focused="1"] {
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
