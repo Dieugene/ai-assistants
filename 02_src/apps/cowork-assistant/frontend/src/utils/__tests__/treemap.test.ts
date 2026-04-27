@@ -152,7 +152,7 @@ describe('computeTreemap — content-aware focus', () => {
     expect(focused.h).toBe(240); // project minH
   });
 
-  it('siblings packed into right strip beside focused', () => {
+  it('siblings packed into L-shape beside and below focused without overlapping it', () => {
     const ds = flatProjects();
     const naturalSize = { width: 600, height: 400 };
     const layout = computeTreemap(
@@ -162,15 +162,40 @@ describe('computeTreemap — content-aware focus', () => {
       naturalSize,
     );
     const focused = layout.get('p1')!;
-    // All siblings should start at x ≥ focused.w (with some gap tolerance)
+    // Каждый сосед должен лежать либо в правом регионе (x ≥ focused.w),
+    // либо в нижнем регионе (y ≥ focused.h, x < focused.w). Никаких пересечений
+    // с focused-rect (0, 0, focused.w, focused.h).
     for (const id of ['p2', 'p3', 'p4']) {
       const r = layout.get(id);
       expect(r).toBeDefined();
-      expect(r!.x).toBeGreaterThanOrEqual(focused.w);
-      expect(r!.x + r!.w).toBeLessThanOrEqual(VIEWPORT.width + 0.5);
+      expect(r!.w).toBeGreaterThan(0);
+      expect(r!.h).toBeGreaterThan(0);
+      expect(r!.x).toBeGreaterThanOrEqual(0);
       expect(r!.y).toBeGreaterThanOrEqual(0);
+      expect(r!.x + r!.w).toBeLessThanOrEqual(VIEWPORT.width + 0.5);
       expect(r!.y + r!.h).toBeLessThanOrEqual(VIEWPORT.height + 0.5);
+      const inRightRegion = r!.x >= focused.w;
+      const inBottomRegion = r!.y >= focused.h && r!.x + r!.w <= focused.w + 0.5;
+      expect(inRightRegion || inBottomRegion).toBe(true);
     }
+  });
+
+  it('L-shape: at least one sibling lands in the bottom region when there is meaningful empty space below focused', () => {
+    // VIEWPORT 1200×800, focused 600×400 → bottom region 600×392, right region 592×800.
+    // Площади: bottom ≈ 235k, right ≈ 474k → ~33% соседей должны идти вниз.
+    // С 4 соседями (focused + 3 sibs), хотя бы один должен оказаться в bottom.
+    const ds = flatProjects();
+    const naturalSize = { width: 600, height: 400 };
+    const layout = computeTreemap(
+      ds,
+      { focusedId: 'p1', expandedId: null },
+      VIEWPORT,
+      naturalSize,
+    );
+    const focused = layout.get('p1')!;
+    const sibs = ['p2', 'p3', 'p4'].map((id) => layout.get(id)!);
+    const inBottom = sibs.filter((r) => r.y >= focused.h && r.x + r.w <= focused.w + 0.5);
+    expect(inBottom.length).toBeGreaterThanOrEqual(1);
   });
 
   it('focused area is independent of viewport when natural size fits bounds', () => {
