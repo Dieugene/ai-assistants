@@ -23,7 +23,9 @@ export function PanelFor({ domain, focused, messages, streaming, onSend, onExpan
     case 'project':
       return <ProjectPanel domain={domain} focused={focused} messages={messages} streaming={streaming} onSend={onSend} onExpand={onExpand} />;
     case 'sketch':
-      return domain.id === 'infopole' ? <InfopoleSketch domain={domain} /> : <CommunicationsSketch domain={domain} />;
+      return domain.id === 'infopole'
+        ? <InfopoleSketch domain={domain} focused={focused} messages={messages} streaming={streaming} onSend={onSend} onExpand={onExpand} />
+        : <CommunicationsSketch domain={domain} focused={focused} messages={messages} streaming={streaming} onSend={onSend} onExpand={onExpand} />;
     default:
       return null;
   }

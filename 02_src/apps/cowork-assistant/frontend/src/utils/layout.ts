@@ -76,8 +76,11 @@ const KIND_PRIORITY: Record<DomainKind, number> = {
   sketch: 3,
 };
 
-export function isFocusable(d: Domain): boolean {
-  return d.kind !== 'sketch';
+export function isFocusable(_d: Domain): boolean {
+  // Inc 5.5: все верхнеуровневые домены focusable, включая service-sketches
+  // (инфополе, коммуникации). Их focused-state переиспользует panel-focused-grid
+  // с chat upper-left и sketch-content в meta-col.
+  return true;
 }
 
 export function topLevelDomains(all: Domain[]): Domain[] {
