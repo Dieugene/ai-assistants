@@ -42,20 +42,39 @@ function clamp(v: number, lo: number, hi: number): number {
 
 /**
  * Single source of truth для конфигурации d3-treemap layout: размер региона,
- * paddingOuter/paddingInner = TILE_GAP, paddingTop = GROUP_HEADER_PAD для
- * parent-узлов, treemapSquarify, round(true). Используется и для overview/
- * proportional ветки, и для пакировки соседей в L-shape регионы.
+ * paddingInner = TILE_GAP, treemapSquarify, round(true).
+ *
+ * `opts.paddingOuter` — внешняя рамка региона. Для overview/proportional ветки
+ * используется TILE_GAP (рамка поверх viewport). Для L-shape соседних регионов
+ * передаётся 0 — внешние margins уже учтены в region rect, и для совмещения
+ * визуальной сетки с focused-плиткой соседи должны прижиматься к границам региона.
+ *
+ * `opts.includeRootHeader` — применять ли GROUP_HEADER_PAD к виртуальному корню
+ * (true для overview: header gutter сверху всего viewport). Вложенные группы
+ * (depth > 0 с children) всегда получают GROUP_HEADER_PAD — это их визуальный
+ * заголовок, не зависящий от расположения.
  */
 function runSquarify(
   root: HierarchyNode<TreeNode>,
   w: number,
   h: number,
+  opts: { paddingOuter: number; includeRootHeader: boolean } = {
+    paddingOuter: TILE_GAP,
+    includeRootHeader: true,
+  },
 ): HierarchyRectangularNode<TreeNode> {
   return treemap<TreeNode>()
     .size([w, h])
-    .paddingOuter(TILE_GAP)
+    .paddingOuter(opts.paddingOuter)
     .paddingInner(TILE_GAP)
-    .paddingTop((node) => ((node.children?.length ?? 0) > 0 ? GROUP_HEADER_PAD : 0))
+    .paddingTop((node) => {
+      const hasChildren = (node.children?.length ?? 0) > 0;
+      if (!hasChildren) return 0;
+      // Корень региона: применять header только если includeRootHeader=true.
+      if (node.depth === 0) return opts.includeRootHeader ? GROUP_HEADER_PAD : 0;
+      // Вложенные группы (sibling-группа в L-shape, parent-группа в overview): всегда header.
+      return GROUP_HEADER_PAD;
+    })
     .tile(treemapSquarify)
     .round(true)(root) as HierarchyRectangularNode<TreeNode>;
 }
@@ -241,7 +260,14 @@ function packSiblingsIntoRegion(
   });
   root.sort((a, b) => (b.value ?? 0) - (a.value ?? 0));
 
-  const positioned = runSquarify(root, region.w, region.h);
+  // Регион уже учитывает внешние margins (TILE_GAP и GROUP_HEADER_PAD относительно
+  // bento) — соседи должны прижиматься к границам региона: paddingOuter=0,
+  // includeRootHeader=false. Вложенные группы (sibling-группа с детьми) всё равно
+  // получат свой GROUP_HEADER_PAD внутри.
+  const positioned = runSquarify(root, region.w, region.h, {
+    paddingOuter: 0,
+    includeRootHeader: false,
+  });
   for (const node of positioned.descendants()) {
     if (!node.data.domain) continue;
     const x = node.x0 + region.x;
@@ -297,9 +323,17 @@ export function computeTreemap(
     const focused = domains.find((d) => d.id === view.focusedId);
     if (focused) {
       const bounds = focusBoundsFor(focused.kind, viewport.height);
-      // Hard ceiling: focused tile must leave enough room for at least one neighbour column.
-      const maxWByViewport = Math.max(bounds.minW, viewport.width - 220 - TILE_GAP);
-      const maxHByViewport = Math.max(bounds.minH, viewport.height);
+      // Hard ceiling: focused tile must leave room for siblings + bento margins.
+      // Bento layout convention (matches overview): outer 8px margins on all sides,
+      // 32px header gutter on top. Available area = viewport - paddings.
+      // Focused.w must leave at least 220px for right siblings column + TILE_GAP
+      // between focused/region + outer 8px right margin = 220 + 8 + 8 = 236px reserve.
+      const maxWByViewport = Math.max(
+        bounds.minW,
+        viewport.width - TILE_GAP - 220 - TILE_GAP - TILE_GAP,
+      );
+      // Focused.h must leave room for top header gutter + bottom margin.
+      const maxHByViewport = Math.max(bounds.minH, viewport.height - GROUP_HEADER_PAD - TILE_GAP);
 
       const focusedW = clamp(
         focusedNaturalSize.width,
@@ -312,22 +346,28 @@ export function computeTreemap(
         Math.min(bounds.maxH, maxHByViewport),
       );
 
-      out.set(focused.id, { x: 0, y: 0, w: focusedW, h: focusedH });
+      // Focused tile sits at bento (TILE_GAP, GROUP_HEADER_PAD) — same visual
+      // grid origin as overview tiles (which get those paddings via d3-treemap).
+      const focusedX = TILE_GAP;
+      const focusedY = GROUP_HEADER_PAD;
+      out.set(focused.id, { x: focusedX, y: focusedY, w: focusedW, h: focusedH });
 
       // L-shape packing: соседи занимают правую полосу + нижнюю полосу под focused.
-      // Правый регион — на всю высоту viewport, начиная от focused.w + GAP.
-      // Нижний регион — под focused, шириной focused.w, высотой viewport.h - focused.h - GAP.
+      // Регионы уже включают «внешние margins» (TILE_GAP справа/снизу, TILE_GAP
+      // слева для bottom, GROUP_HEADER_PAD сверху для right). Внутри регионов
+      // d3-treemap работает с paddingOuter=0, поэтому соседи прижимаются к
+      // границам региона и совпадают по сетке с focused.
       const rightRegion: Rect = {
-        x: focusedW + TILE_GAP,
-        y: 0,
-        w: Math.max(0, viewport.width - focusedW - TILE_GAP),
-        h: viewport.height,
+        x: focusedX + focusedW + TILE_GAP,
+        y: focusedY,
+        w: Math.max(0, viewport.width - (focusedX + focusedW + TILE_GAP) - TILE_GAP),
+        h: Math.max(0, viewport.height - focusedY - TILE_GAP),
       };
       const bottomRegion: Rect = {
-        x: 0,
-        y: focusedH + TILE_GAP,
+        x: focusedX,
+        y: focusedY + focusedH + TILE_GAP,
         w: focusedW,
-        h: Math.max(0, viewport.height - focusedH - TILE_GAP),
+        h: Math.max(0, viewport.height - (focusedY + focusedH + TILE_GAP) - TILE_GAP),
       };
 
       // Список top-level соседей (focused исключён).

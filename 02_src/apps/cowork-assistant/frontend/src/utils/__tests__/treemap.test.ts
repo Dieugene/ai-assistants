@@ -117,8 +117,9 @@ describe('computeTreemap — content-aware focus', () => {
     const focused = layout.get('p1')!;
     expect(focused).toBeDefined();
     // 600 is in [480, 760] for project; 420 is in [360, 720] (0.9 * 800) for project.
-    expect(focused.x).toBe(0);
-    expect(focused.y).toBe(0);
+    // Focused tile sits at bento (TILE_GAP=8, GROUP_HEADER_PAD=32) — same grid as overview.
+    expect(focused.x).toBe(8);
+    expect(focused.y).toBe(32);
     expect(focused.w).toBe(600);
     expect(focused.h).toBe(420);
   });
@@ -162,9 +163,11 @@ describe('computeTreemap — content-aware focus', () => {
       naturalSize,
     );
     const focused = layout.get('p1')!;
-    // Каждый сосед должен лежать либо в правом регионе (x ≥ focused.w),
-    // либо в нижнем регионе (y ≥ focused.h, x < focused.w). Никаких пересечений
-    // с focused-rect (0, 0, focused.w, focused.h).
+    // Каждый сосед должен лежать либо в правом регионе (x ≥ focused.x+focused.w),
+    // либо в нижнем регионе (y ≥ focused.y+focused.h, x+w ≤ focused.x+focused.w).
+    // Никаких пересечений с focused-rect.
+    const fxRight = focused.x + focused.w;
+    const fyBottom = focused.y + focused.h;
     for (const id of ['p2', 'p3', 'p4']) {
       const r = layout.get(id);
       expect(r).toBeDefined();
@@ -174,19 +177,20 @@ describe('computeTreemap — content-aware focus', () => {
       expect(r!.y).toBeGreaterThanOrEqual(0);
       expect(r!.x + r!.w).toBeLessThanOrEqual(VIEWPORT.width + 0.5);
       expect(r!.y + r!.h).toBeLessThanOrEqual(VIEWPORT.height + 0.5);
-      const inRightRegion = r!.x >= focused.w;
-      const inBottomRegion = r!.y >= focused.h && r!.x + r!.w <= focused.w + 0.5;
+      const inRightRegion = r!.x >= fxRight;
+      const inBottomRegion = r!.y >= fyBottom && r!.x + r!.w <= fxRight + 0.5;
       expect(inRightRegion || inBottomRegion).toBe(true);
     }
   });
 
   it('L-shape: greedy area-proportional split places exactly 2 siblings in right region and 1 in bottom', () => {
-    // VIEWPORT 1200×800, focused 600×400 → right region 592×800, bottom region 600×392.
-    // Площади: right ≈ 473.6k (≈66.8%), bottom ≈ 235.2k (≈33.2%) → wRightTarget ≈ 3.007.
+    // VIEWPORT 1200×800, focused at (8,32) 600×400 →
+    //   right region: (616, 32, 576, 760), area ≈ 437,760 (~67.5%)
+    //   bottom region: (8, 440, 600, 352), area ≈ 211,200 (~32.5%)
+    //   wRightTarget = 4.5 * 0.675 ≈ 3.035.
     // Все 3 соседа — projects-siblings одинакового веса 1.5 (NATURAL_WEIGHT.project.siblingOfFocused).
-    // Greedy by-id: p2 (1.5)→right, p3 (3.0)→right, p4 (4.5>3.007)→… also goes right
-    // because greedy fills right while wRight < target и 3.0 < 3.007.
-    // После greedy: right=[p2,p3,p4], bottom=[]. Bottom share 33.2% ≥ 15% threshold →
+    // Greedy by-id: p2 (1.5)→right, p3 (3.0)→right, p4 (3.0<3.035)→right.
+    // После greedy: right=[p2,p3,p4], bottom=[]. Bottom share 32.5% ≥ 15% threshold →
     // rebalance: lightest from right (p4) переезжает в bottom.
     // Итого: right=[p2,p3] (length 2), bottom=[p4] (length 1).
     const ds = flatProjects();
@@ -198,9 +202,11 @@ describe('computeTreemap — content-aware focus', () => {
       naturalSize,
     );
     const focused = layout.get('p1')!;
+    const fxRight = focused.x + focused.w;
+    const fyBottom = focused.y + focused.h;
     const sibs = ['p2', 'p3', 'p4'].map((id) => layout.get(id)!);
-    const inBottom = sibs.filter((r) => r.y >= focused.h && r.x + r.w <= focused.w + 0.5);
-    const inRight = sibs.filter((r) => r.x >= focused.w);
+    const inBottom = sibs.filter((r) => r.y >= fyBottom && r.x + r.w <= fxRight + 0.5);
+    const inRight = sibs.filter((r) => r.x >= fxRight);
     expect(inRight.length).toBe(2);
     expect(inBottom.length).toBe(1);
   });
@@ -266,8 +272,8 @@ describe('computeTreemap — content-aware focus', () => {
   });
 
   it('handles narrow viewport: focused.w clamped so siblings fit at least 220px column', () => {
-    // viewport=600, project minW=480 → strip would be 600-480-8=112 < 220 floor.
-    // Implementation should clamp focused.w ≤ viewport.w - 220 - GAP, but never below minW.
+    // viewport=800, focused at x=8 → maxWByViewport = 800 - 8 - 220 - 8 - 8 = 556.
+    // Natural 760 clamps to 556 (in [project.minW=480, 556]).
     const ds = flatProjects();
     const layout = computeTreemap(
       ds,
@@ -276,8 +282,7 @@ describe('computeTreemap — content-aware focus', () => {
       { width: 760, height: 500 },
     );
     const focused = layout.get('p1')!;
-    // 800 - 220 - 8 = 572 → focused clamped to 572 (was natural 760)
-    expect(focused.w).toBeLessThanOrEqual(572);
+    expect(focused.w).toBeLessThanOrEqual(556);
     expect(focused.w).toBeGreaterThanOrEqual(480); // never below minW
   });
 });
