@@ -2,6 +2,7 @@ import {
   hierarchy,
   treemap,
   treemapSquarify,
+  type HierarchyNode,
   type HierarchyRectangularNode,
 } from 'd3-hierarchy';
 import type { Domain } from '@/types/domain';
@@ -37,6 +38,26 @@ function parentOf(d: Domain): string | null {
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
+}
+
+/**
+ * Single source of truth для конфигурации d3-treemap layout: размер региона,
+ * paddingOuter/paddingInner = TILE_GAP, paddingTop = GROUP_HEADER_PAD для
+ * parent-узлов, treemapSquarify, round(true). Используется и для overview/
+ * proportional ветки, и для пакировки соседей в L-shape регионы.
+ */
+function runSquarify(
+  root: HierarchyNode<TreeNode>,
+  w: number,
+  h: number,
+): HierarchyRectangularNode<TreeNode> {
+  return treemap<TreeNode>()
+    .size([w, h])
+    .paddingOuter(TILE_GAP)
+    .paddingInner(TILE_GAP)
+    .paddingTop((node) => ((node.children?.length ?? 0) > 0 ? GROUP_HEADER_PAD : 0))
+    .tile(treemapSquarify)
+    .round(true)(root) as HierarchyRectangularNode<TreeNode>;
 }
 
 /**
@@ -168,12 +189,27 @@ function splitSiblingsByRegionArea(
   }
 
   // Edge case: greedy skew оставил один регион пустым, хотя оба имеют площадь.
-  // Перебрасываем минимально-весомый из непустого, чтобы каждый получил ≥1 плитку.
-  if (right.length === 0 && bottom.length > 1) {
+  // Балансируем перебрасыванием самой лёгкой плитки — но только если пустой
+  // регион действительно "стоит" того, чтобы туда что-то класть.
+  //
+  // Если пустой регион всё равно занимает <15% от общей площади — не балансируем,
+  // чтобы не запихивать одну плитку в маленькую полоску при сильно перекошенных
+  // весах (получится непропорционально большая плитка в крошечном регионе и
+  // потерянная плотность в основном). Лучше оставить регион пустым.
+  const REBALANCE_AREA_THRESHOLD = 0.15;
+  if (
+    right.length === 0 &&
+    bottom.length > 1 &&
+    aRight / aTotal >= REBALANCE_AREA_THRESHOLD
+  ) {
     // Берём самый лёгкий (последний в bottom — но bottom отсортирован от тяжёлых).
     const idx = bottom.length - 1;
     right.push(bottom.splice(idx, 1)[0]);
-  } else if (bottom.length === 0 && right.length > 1) {
+  } else if (
+    bottom.length === 0 &&
+    right.length > 1 &&
+    aBottom / aTotal >= REBALANCE_AREA_THRESHOLD
+  ) {
     const idx = right.length - 1;
     bottom.push(right.splice(idx, 1)[0]);
   }
@@ -205,15 +241,7 @@ function packSiblingsIntoRegion(
   });
   root.sort((a, b) => (b.value ?? 0) - (a.value ?? 0));
 
-  const layout = treemap<TreeNode>()
-    .size([region.w, region.h])
-    .paddingOuter(TILE_GAP)
-    .paddingInner(TILE_GAP)
-    .paddingTop((node) => ((node.children?.length ?? 0) > 0 ? GROUP_HEADER_PAD : 0))
-    .tile(treemapSquarify)
-    .round(true);
-
-  const positioned = layout(root) as HierarchyRectangularNode<TreeNode>;
+  const positioned = runSquarify(root, region.w, region.h);
   for (const node of positioned.descendants()) {
     if (!node.data.domain) continue;
     const x = node.x0 + region.x;
@@ -338,17 +366,9 @@ export function computeTreemap(
   // Стабильная сортировка для предсказуемости тестов и порядка плиток.
   root.sort((a, b) => (b.value ?? 0) - (a.value ?? 0));
 
-  const layout = treemap<TreeNode>()
-    .size([viewport.width, viewport.height])
-    .paddingOuter(TILE_GAP)
-    .paddingInner(TILE_GAP)
-    .paddingTop((node) => ((node.children?.length ?? 0) > 0 ? GROUP_HEADER_PAD : 0))
-    .tile(treemapSquarify)
-    .round(true);
-
   // treemap layout mutates the hierarchy in place, augmenting nodes with x0/y0/x1/y1.
   // The d3-hierarchy types model this by returning HierarchyRectangularNode after layout(...).
-  const positioned = layout(root) as HierarchyRectangularNode<TreeNode>;
+  const positioned = runSquarify(root, viewport.width, viewport.height);
 
   // descendants() includes virtual root — пропускаем его и узлы без domain.
   for (const node of positioned.descendants()) {

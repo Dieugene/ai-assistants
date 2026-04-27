@@ -180,10 +180,15 @@ describe('computeTreemap — content-aware focus', () => {
     }
   });
 
-  it('L-shape: at least one sibling lands in the bottom region when there is meaningful empty space below focused', () => {
-    // VIEWPORT 1200×800, focused 600×400 → bottom region 600×392, right region 592×800.
-    // Площади: bottom ≈ 235k, right ≈ 474k → ~33% соседей должны идти вниз.
-    // С 4 соседями (focused + 3 sibs), хотя бы один должен оказаться в bottom.
+  it('L-shape: greedy area-proportional split places exactly 2 siblings in right region and 1 in bottom', () => {
+    // VIEWPORT 1200×800, focused 600×400 → right region 592×800, bottom region 600×392.
+    // Площади: right ≈ 473.6k (≈66.8%), bottom ≈ 235.2k (≈33.2%) → wRightTarget ≈ 3.007.
+    // Все 3 соседа — projects-siblings одинакового веса 1.5 (NATURAL_WEIGHT.project.siblingOfFocused).
+    // Greedy by-id: p2 (1.5)→right, p3 (3.0)→right, p4 (4.5>3.007)→… also goes right
+    // because greedy fills right while wRight < target и 3.0 < 3.007.
+    // После greedy: right=[p2,p3,p4], bottom=[]. Bottom share 33.2% ≥ 15% threshold →
+    // rebalance: lightest from right (p4) переезжает в bottom.
+    // Итого: right=[p2,p3] (length 2), bottom=[p4] (length 1).
     const ds = flatProjects();
     const naturalSize = { width: 600, height: 400 };
     const layout = computeTreemap(
@@ -195,7 +200,9 @@ describe('computeTreemap — content-aware focus', () => {
     const focused = layout.get('p1')!;
     const sibs = ['p2', 'p3', 'p4'].map((id) => layout.get(id)!);
     const inBottom = sibs.filter((r) => r.y >= focused.h && r.x + r.w <= focused.w + 0.5);
-    expect(inBottom.length).toBeGreaterThanOrEqual(1);
+    const inRight = sibs.filter((r) => r.x >= focused.w);
+    expect(inRight.length).toBe(2);
+    expect(inBottom.length).toBe(1);
   });
 
   it('focused area is independent of viewport when natural size fits bounds', () => {

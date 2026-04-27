@@ -159,6 +159,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
      и финальный rect клипает контент по низу. Жёстко задаём WIDE/HERO
      rules для measuring, чтобы измерение совпадало с финальным рендером
      (focused-плитки project/group всегда ≥480w → WIDE; ≥640w → HERO). */
+  /* Mirror HERO @container (min-width: 640px) — see ~L797-798
+     (.panel-title 24px, .continuity-text 16px / line-height 1.5).
+     Mirror WIDE @container (min-width: 460px) — see ~L789
+     (-webkit-line-clamp: 3).
+     If those container queries are retuned, update these duplicates too. */
   .tile--measuring .panel-title { font-size: 24px; }
   .tile--measuring .continuity-text {
     font-size: 16px; line-height: 1.5;
