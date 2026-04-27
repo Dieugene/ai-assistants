@@ -41,7 +41,13 @@ export interface Domain {
   sessions: string[];
   sessionShared?: string | null;
   stale: boolean;
-  children: SubDomain[];
+  /**
+   * Унаследованное от 2-уровневой модели поле. После backend-flatten не заполняется.
+   * Frontend строит дерево произвольной глубины через `parent_id`-связи —
+   * см. `childrenOf(allDomains, parentId)` в utils/layout.ts.
+   * Оставлено optional для обратной совместимости тестов / fixtures.
+   */
+  children?: SubDomain[];
   subtitle?: string | null;
   items: unknown[];
   order?: number;

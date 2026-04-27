@@ -12,14 +12,16 @@ interface Props {
   streaming: boolean;
   onSend: (text: string) => void;
   onExpand?: () => void;
+  /** Полный список доменов — необходим GroupPanel'у для рендера детей через parent_id. */
+  allDomains: Domain[];
 }
 
-export function PanelFor({ domain, focused, messages, streaming, onSend, onExpand }: Props) {
+export function PanelFor({ domain, focused, messages, streaming, onSend, onExpand, allDomains }: Props) {
   switch (domain.kind) {
     case 'global':
       return <GlobalAssistantPanel domain={domain} focused={focused} messages={messages} streaming={streaming} onSend={onSend} onExpand={onExpand} />;
     case 'group':
-      return <GroupPanel domain={domain} focused={focused} messages={messages} streaming={streaming} onSend={onSend} onExpand={onExpand} />;
+      return <GroupPanel domain={domain} focused={focused} messages={messages} streaming={streaming} onSend={onSend} onExpand={onExpand} allDomains={allDomains} />;
     case 'project':
       return <ProjectPanel domain={domain} focused={focused} messages={messages} streaming={streaming} onSend={onSend} onExpand={onExpand} />;
     case 'sketch':

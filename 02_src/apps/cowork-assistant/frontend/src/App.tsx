@@ -142,6 +142,7 @@ export default function App() {
                 <Tile
                   key={d.id}
                   domain={d}
+                  allDomains={domains}
                   rect={rect ?? null}
                   focused={isFocused}
                   measuring={measuring}
@@ -199,6 +200,7 @@ function DomainCanvasMount({ domain, allDomains, onClose }: DomainCanvasMountPro
 
 interface TileProps {
   domain: Domain;
+  allDomains: Domain[];
   rect: Rect | null;
   focused: boolean;
   /** True when focused tile is in pre-measurement mode (size determined by CSS max-content). */
@@ -215,6 +217,7 @@ interface TileProps {
 
 function Tile({
   domain,
+  allDomains,
   rect,
   focused,
   measuring,
@@ -273,6 +276,7 @@ function Tile({
       <div className="tile-inner">
         <PanelFor
           domain={domain}
+          allDomains={allDomains}
           focused={focused}
           messages={messages}
           streaming={streaming}

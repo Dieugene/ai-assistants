@@ -1,4 +1,4 @@
-import type { ChatMessage, Domain, SubDomain } from '@/types/domain';
+import type { ChatMessage, Domain } from '@/types/domain';
 import { ContinuityNote } from '@/components/primitives/ContinuityNote';
 import { Icon } from '@/components/primitives/Icon';
 import { MicroInput } from '@/components/primitives/MicroInput';
@@ -6,7 +6,7 @@ import { PanelHead } from '@/components/primitives/PanelHead';
 import { ResourceRow } from '@/components/primitives/ResourceRow';
 import { SessionButtons } from '@/components/primitives/SessionButtons';
 import { FocusChat } from '@/components/chat/FocusChat';
-import { scopeChipFor } from '@/utils/layout';
+import { childrenOf, scopeChipFor } from '@/utils/layout';
 
 interface Props {
   domain: Domain;
@@ -15,15 +15,25 @@ interface Props {
   streaming: boolean;
   onSend: (text: string) => void;
   onExpand?: () => void;
+  /** Полный список доменов — нужен для построения детей через parent_id. */
+  allDomains: Domain[];
 }
 
-export function GroupPanel({ domain, focused, messages, streaming, onSend, onExpand }: Props) {
+export function GroupPanel({ domain, focused, messages, streaming, onSend, onExpand, allDomains }: Props) {
   const scopeChip = scopeChipFor(domain);
+  // Дети группы строятся теперь от плоского списка по parent_id, а не из
+  // унаследованного поля domain.children (см. types/domain.ts).
+  const children = childrenOf(allDomains, domain.id);
+  // Если группа в фокусе И у неё есть дети → они «рассыпаются» как scatter
+  // siblings снаружи (см. utils/layout.ts activeContext). Внутри focused-панели
+  // sub-grid не рендерим — children уже отдельные плитки в canvas.
+  const scatterChildren = focused && children.length > 0;
+
   return (
     <div className="panel panel--group">
       <PanelHead
         domain={domain}
-        extra={<span className="panel-eyebrow">domain group · {domain.children.length} sub</span>}
+        extra={<span className="panel-eyebrow">domain group · {children.length} sub</span>}
         onExpand={focused ? onExpand : undefined}
       />
       {focused ? (
@@ -41,21 +51,25 @@ export function GroupPanel({ domain, focused, messages, streaming, onSend, onExp
             <ContinuityNote>{domain.continuity}</ContinuityNote>
             <ResourceRow domain={domain} />
             <SessionButtons shared={domain.sessionShared ?? null} />
-            <div className="sub-grid sub-grid--expanded" data-focused="1">
-              {domain.children.map((ch) => (
-                <MiniPanel key={ch.id} sub={ch} density="expanded" />
-              ))}
-            </div>
+            {!scatterChildren && children.length > 0 && (
+              <div className="sub-grid sub-grid--expanded" data-focused="1">
+                {children.map((ch) => (
+                  <MiniPanel key={ch.id} sub={ch} density="expanded" />
+                ))}
+              </div>
+            )}
           </div>
         </div>
       ) : (
         <>
           <ContinuityNote>{domain.continuity}</ContinuityNote>
-          <div className="sub-grid" data-focused="0">
-            {domain.children.map((ch) => (
-              <MiniPanel key={ch.id} sub={ch} density="compact" />
-            ))}
-          </div>
+          {children.length > 0 && (
+            <div className="sub-grid" data-focused="0">
+              {children.map((ch) => (
+                <MiniPanel key={ch.id} sub={ch} density="compact" />
+              ))}
+            </div>
+          )}
           <div className="panel-body panel-body--tight">
             <SessionButtons shared={domain.sessionShared ?? null} />
           </div>
@@ -68,15 +82,20 @@ export function GroupPanel({ domain, focused, messages, streaming, onSend, onExp
 
 type Density = 'compact' | 'expanded';
 
-function MiniPanel({ sub, density }: { sub: SubDomain; density: Density }) {
+/**
+ * MiniPanel принимает плоский Domain и рендерит подмножество его полей —
+ * раньше принимал SubDomain (производный тип старой 2-уровневой backend-модели).
+ */
+function MiniPanel({ sub, density }: { sub: Domain; density: Density }) {
+  const session = sub.sessions?.[0] ?? null;
   return (
     <div className={`mini mini--${density}`} onClick={(e) => e.stopPropagation()}>
       <div className="mini-head">
         <div className="mini-name">{sub.name}</div>
-        {sub.session && (
+        {session && (
           <span className="mini-session">
             <Icon name="terminal-window" size={9} color="var(--accent)" />
-            {sub.session}
+            {session}
           </span>
         )}
       </div>
@@ -84,11 +103,6 @@ function MiniPanel({ sub, density }: { sub: SubDomain; density: Density }) {
         <>
           <div className="mini-continuity">{sub.continuity}</div>
           <div className="mini-meta">
-            {sub.branch && (
-              <span>
-                <Icon name="git-branch" size={9} color="var(--text-muted)" /> {sub.branch}
-              </span>
-            )}
             {sub.paths[0] && <span className="mini-path">{sub.paths[0].label}</span>}
           </div>
         </>

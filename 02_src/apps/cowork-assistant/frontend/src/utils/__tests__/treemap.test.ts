@@ -287,6 +287,101 @@ describe('computeTreemap — content-aware focus', () => {
   });
 });
 
+describe('computeTreemap — scatter (active context)', () => {
+  // Иерархия razrabotka-style:
+  //   global-assistant (top)
+  //   razrabotka       (top, group with kids)
+  //     ai-assistants  (group with grandkids)
+  //       cowork-assistant
+  //       search-assistant
+  //     economic-magazine
+  //   infopole         (top)
+  //   communications   (top)
+  function razrabotkaFixture(): Domain[] {
+    return [
+      makeDomain({ id: 'global-assistant', kind: 'global', name: 'Global', parent_id: null }),
+      makeDomain({ id: 'razrabotka', kind: 'group', name: 'Razrabotka', parent_id: null }),
+      makeDomain({ id: 'ai-assistants', kind: 'group', name: 'AI Assistants', parent_id: 'razrabotka' }),
+      makeDomain({ id: 'cowork-assistant', kind: 'project', name: 'Cowork', parent_id: 'ai-assistants' }),
+      makeDomain({ id: 'search-assistant', kind: 'project', name: 'Search', parent_id: 'ai-assistants' }),
+      makeDomain({ id: 'economic-magazine', kind: 'project', name: 'Econ', parent_id: 'razrabotka' }),
+      makeDomain({ id: 'infopole', kind: 'sketch', name: 'Infopole', parent_id: null }),
+      makeDomain({ id: 'communications', kind: 'sketch', name: 'Comms', parent_id: null }),
+    ];
+  }
+
+  it('focus razrabotka: scatter = its children, packed = top minus razrabotka', () => {
+    const ds = razrabotkaFixture();
+    const layout = computeTreemap(
+      ds,
+      { focusedId: 'razrabotka', expandedId: null },
+      VIEWPORT,
+      { width: 600, height: 400 },
+    );
+    // Focused tile present.
+    expect(layout.get('razrabotka')).toBeDefined();
+    // Scatter children — должны быть в layout как отдельные плитки.
+    expect(layout.get('ai-assistants')).toBeDefined();
+    expect(layout.get('economic-magazine')).toBeDefined();
+    // Packed top-level (минус razrabotka).
+    expect(layout.get('global-assistant')).toBeDefined();
+    expect(layout.get('infopole')).toBeDefined();
+    expect(layout.get('communications')).toBeDefined();
+    // Razrabotka is its own topAncestor — нет дубля.
+    // ai-assistants children (grandkids) — пакуются ВНУТРИ ai-assistants rect
+    // как поддерево, не выходят на canvas как отдельные плитки.
+    const aiRect = layout.get('ai-assistants')!;
+    const coworkRect = layout.get('cowork-assistant');
+    if (coworkRect) {
+      // Если присутствует — должен лежать внутри ai-assistants rect.
+      expect(coworkRect.x).toBeGreaterThanOrEqual(aiRect.x - 0.5);
+      expect(coworkRect.y).toBeGreaterThanOrEqual(aiRect.y - 0.5);
+      expect(coworkRect.x + coworkRect.w).toBeLessThanOrEqual(aiRect.x + aiRect.w + 0.5);
+      expect(coworkRect.y + coworkRect.h).toBeLessThanOrEqual(aiRect.y + aiRect.h + 0.5);
+    }
+  });
+
+  it('focus cowork-assistant (grandchild): scatter = ai-assistants other children, packed = top minus razrabotka', () => {
+    const ds = razrabotkaFixture();
+    const layout = computeTreemap(
+      ds,
+      { focusedId: 'cowork-assistant', expandedId: null },
+      VIEWPORT,
+      { width: 500, height: 350 },
+    );
+    expect(layout.get('cowork-assistant')).toBeDefined();
+    // Scatter: search-assistant (sibling под общим parent ai-assistants).
+    expect(layout.get('search-assistant')).toBeDefined();
+    // Packed top-level (топ-предок focused — razrabotka, исключён).
+    expect(layout.get('global-assistant')).toBeDefined();
+    expect(layout.get('infopole')).toBeDefined();
+    expect(layout.get('communications')).toBeDefined();
+    // razrabotka исключён (он top-ancestor focused).
+    expect(layout.get('razrabotka')).toBeUndefined();
+    // ai-assistants — родитель focused, не входит ни в scatter ни в packed.
+    expect(layout.get('ai-assistants')).toBeUndefined();
+    // economic-magazine (uncle) — не в scatter (не sibling под ai-assistants),
+    // не в packed (не top-level).
+    expect(layout.get('economic-magazine')).toBeUndefined();
+  });
+
+  it('focus infopole (top-level no kids): no scatter, packed = top minus infopole', () => {
+    const ds = razrabotkaFixture();
+    const layout = computeTreemap(
+      ds,
+      { focusedId: 'infopole', expandedId: null },
+      VIEWPORT,
+      { width: 400, height: 300 },
+    );
+    expect(layout.get('infopole')).toBeDefined();
+    expect(layout.get('global-assistant')).toBeDefined();
+    expect(layout.get('razrabotka')).toBeDefined();
+    expect(layout.get('communications')).toBeDefined();
+    // razrabotka children при этом могут быть пакованы ВНУТРИ razrabotka rect
+    // (стандартная packed-логика — sub-tree через d3-treemap).
+  });
+});
+
 describe('computeTreemap — expanded', () => {
   it('returns single rect equal to full viewport when expandedId is set', () => {
     const ds = flatProjects();

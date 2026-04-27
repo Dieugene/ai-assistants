@@ -11,6 +11,7 @@ import {
   topLevelDomains,
   childrenOf,
   focusBoundsFor,
+  activeContext,
 } from '@/utils/layout';
 
 export type Rect = { x: number; y: number; w: number; h: number };
@@ -80,8 +81,25 @@ function runSquarify(
 }
 
 /**
- * Build a hierarchy: virtual root → top-level domains → их children (по parent_id).
- * Дальше произвольной глубины не идём — текущая модель домена двухуровневая.
+ * Рекурсивно построить TreeNode для домена + всех его потомков (произвольной глубины).
+ * `excludeId` исключает узел и его поддерево.
+ */
+function buildSubTree(domains: Domain[], d: Domain, excludeId: string | null = null): TreeNode | null {
+  if (d.id === excludeId) return null;
+  const kids = childrenOf(domains, d.id);
+  const node: TreeNode = { id: d.id, domain: d };
+  const children: TreeNode[] = [];
+  for (const k of kids) {
+    const sub = buildSubTree(domains, k, excludeId);
+    if (sub) children.push(sub);
+  }
+  if (children.length > 0) node.children = children;
+  return node;
+}
+
+/**
+ * Build a hierarchy: virtual root → top-level domains → их children (по parent_id),
+ * рекурсивно произвольной глубины.
  *
  * `excludeId` — если указан, домен с этим id (и любые его потомки) исключаются
  * целиком из дерева. Используется для content-aware focus: focused-плитка
@@ -92,14 +110,9 @@ function buildTree(domains: Domain[], excludeId: string | null = null): TreeNode
   const root: TreeNode = {
     id: '__root__',
     domain: null,
-    children: top.map((d) => {
-      const kids = childrenOf(domains, d.id).filter((k) => k.id !== excludeId);
-      const node: TreeNode = { id: d.id, domain: d };
-      if (kids.length > 0) {
-        node.children = kids.map((k) => ({ id: k.id, domain: k }));
-      }
-      return node;
-    }),
+    children: top
+      .map((d) => buildSubTree(domains, d, excludeId))
+      .filter((n): n is TreeNode => n !== null),
   };
   return root;
 }
@@ -370,10 +383,24 @@ export function computeTreemap(
         h: Math.max(0, viewport.height - (focusedY + focusedH + TILE_GAP) - TILE_GAP),
       };
 
-      // Список top-level соседей (focused исключён).
-      // Группа-сосед, в которой есть дети, пакуется как поддерево внутри своего rect.
-      const tree = buildTree(domains, focused.id);
-      const siblings = tree.children ?? [];
+      // Active context (см. utils/layout.ts):
+      //   scatter — children контекста (россыпью, как отдельные плитки);
+      //   packed — top-level минус topAncestor focused (свои дети у каждого упакованы внутри).
+      // Объединяем в один список «соседей»; каждый сосед — корень своего поддерева
+      // (с детьми произвольной глубины внутри его rect через d3-treemap).
+      const ac = activeContext(domains, focused.id);
+      const siblingsDomains: Domain[] = ac ? [...ac.scatter, ...ac.packed] : [];
+
+      // Scatter siblings: рендерятся как отдельные плитки БЕЗ собственного поддерева
+      // (их дети сами становятся scatter, если на них фокус). НО: если scatter-сибл
+      // сам является группой с детьми (пример: focus razrabotka → ai-assistants
+      // среди scatter), он рендерит mini-cards внутри своей панели — поэтому в
+      // treemap-иерархии его дети тоже учитываются для веса/паддинга. Логика
+      // совпадает с packed: каждый sibling — корень своего поддерева.
+      const siblings: TreeNode[] = siblingsDomains
+        .map((d) => buildSubTree(domains, d, null))
+        .filter((n): n is TreeNode => n !== null);
+
       if (siblings.length > 0) {
         const splitSiblings = splitSiblingsByRegionArea(siblings, view, domains, rightRegion, bottomRegion);
 

@@ -5,6 +5,9 @@ import {
   childrenOf,
   NATURAL_WEIGHT,
   getVisualClass,
+  activeContext,
+  topAncestorOf,
+  renderOrder,
 } from '@/utils/layout';
 import type { Domain } from '@/types/domain';
 
@@ -120,6 +123,141 @@ describe('childrenOf', () => {
   it('returns empty array when no children', () => {
     const ds = [makeDomain({ id: 'lonely', kind: 'project', name: 'L' })];
     expect(childrenOf(ds, 'lonely')).toEqual([]);
+  });
+});
+
+describe('topAncestorOf', () => {
+  it('returns the domain itself if already top-level', () => {
+    const ds = [
+      makeDomain({ id: 'top', kind: 'group', name: 'Top', parent_id: null }),
+    ];
+    expect(topAncestorOf(ds, ds[0]).id).toBe('top');
+  });
+
+  it('walks parent_id up to top-level (depth 3)', () => {
+    const ds: Domain[] = [
+      makeDomain({ id: 'razrabotka', kind: 'group', name: 'R', parent_id: null }),
+      makeDomain({ id: 'ai-assistants', kind: 'group', name: 'AIA', parent_id: 'razrabotka' }),
+      makeDomain({ id: 'cowork', kind: 'project', name: 'C', parent_id: 'ai-assistants' }),
+    ];
+    const cowork = ds[2];
+    expect(topAncestorOf(ds, cowork).id).toBe('razrabotka');
+  });
+
+  it('treats parent_id="global-assistant" as top-level (no further walk)', () => {
+    const ds: Domain[] = [
+      makeDomain({ id: 'gp', kind: 'project', name: 'GP', parent_id: 'global-assistant' }),
+    ];
+    expect(topAncestorOf(ds, ds[0]).id).toBe('gp');
+  });
+});
+
+describe('activeContext', () => {
+  function razrabotkaDS(): Domain[] {
+    return [
+      makeDomain({ id: 'global-assistant', kind: 'global', name: 'G', parent_id: null }),
+      makeDomain({ id: 'razrabotka', kind: 'group', name: 'R', parent_id: null }),
+      makeDomain({ id: 'ai-assistants', kind: 'group', name: 'AIA', parent_id: 'razrabotka' }),
+      makeDomain({ id: 'cowork', kind: 'project', name: 'C', parent_id: 'ai-assistants' }),
+      makeDomain({ id: 'search', kind: 'project', name: 'S', parent_id: 'ai-assistants' }),
+      makeDomain({ id: 'economic', kind: 'project', name: 'E', parent_id: 'razrabotka' }),
+      makeDomain({ id: 'infopole', kind: 'sketch', name: 'I', parent_id: null }),
+    ];
+  }
+
+  it('returns null when focusedId is null', () => {
+    const ds = razrabotkaDS();
+    expect(activeContext(ds, null)).toBeNull();
+  });
+
+  it('focus razrabotka (group with kids): ctx=razrabotka, scatter=2 children, packed excludes razrabotka', () => {
+    const ds = razrabotkaDS();
+    const ac = activeContext(ds, 'razrabotka')!;
+    expect(ac.ctx?.id).toBe('razrabotka');
+    expect(ac.scatter.map((d) => d.id).sort()).toEqual(['ai-assistants', 'economic']);
+    expect(ac.topAncestor.id).toBe('razrabotka');
+    expect(ac.packed.map((d) => d.id).sort()).toEqual(['global-assistant', 'infopole']);
+  });
+
+  it('focus cowork (grandchild): ctx=ai-assistants (parent), scatter=siblings under ai-assistants, packed excludes razrabotka', () => {
+    const ds = razrabotkaDS();
+    const ac = activeContext(ds, 'cowork')!;
+    expect(ac.ctx?.id).toBe('ai-assistants');
+    expect(ac.scatter.map((d) => d.id).sort()).toEqual(['search']);
+    expect(ac.topAncestor.id).toBe('razrabotka');
+    expect(ac.packed.map((d) => d.id).sort()).toEqual(['global-assistant', 'infopole']);
+  });
+
+  it('focus ai-assistants (group with kids): ctx=ai-assistants, scatter=its children', () => {
+    const ds = razrabotkaDS();
+    const ac = activeContext(ds, 'ai-assistants')!;
+    expect(ac.ctx?.id).toBe('ai-assistants');
+    expect(ac.scatter.map((d) => d.id).sort()).toEqual(['cowork', 'search']);
+    expect(ac.topAncestor.id).toBe('razrabotka');
+    expect(ac.packed.map((d) => d.id).sort()).toEqual(['global-assistant', 'infopole']);
+  });
+
+  it('focus infopole (top-level no kids): ctx=null, scatter=[], packed=top minus infopole', () => {
+    const ds = razrabotkaDS();
+    const ac = activeContext(ds, 'infopole')!;
+    expect(ac.ctx).toBeNull();
+    expect(ac.scatter).toEqual([]);
+    expect(ac.topAncestor.id).toBe('infopole');
+    expect(ac.packed.map((d) => d.id).sort()).toEqual(['global-assistant', 'razrabotka']);
+  });
+
+  it('focus economic (project under razrabotka, no kids): ctx=razrabotka, scatter=razrabotka other children', () => {
+    const ds = razrabotkaDS();
+    const ac = activeContext(ds, 'economic')!;
+    expect(ac.ctx?.id).toBe('razrabotka');
+    expect(ac.scatter.map((d) => d.id).sort()).toEqual(['ai-assistants']);
+    expect(ac.topAncestor.id).toBe('razrabotka');
+  });
+});
+
+describe('renderOrder', () => {
+  it('overview returns top-level domains in fixture order', () => {
+    const ds: Domain[] = [
+      makeDomain({ id: 'a', kind: 'global', name: 'A', parent_id: null, order: 10 }),
+      makeDomain({ id: 'b', kind: 'project', name: 'B', parent_id: null, order: 20 }),
+      makeDomain({ id: 'child', kind: 'project', name: 'C', parent_id: 'b' }),
+    ];
+    expect(renderOrder(ds, null).map((d) => d.id)).toEqual(['a', 'b']);
+  });
+
+  it('focused-with-children: order is [focused, ...scatter, ...packed]', () => {
+    const ds: Domain[] = [
+      makeDomain({ id: 'top1', kind: 'global', name: 'G', parent_id: null, order: 10 }),
+      makeDomain({ id: 'top2', kind: 'group', name: 'Grp', parent_id: null, order: 20 }),
+      makeDomain({ id: 'kid1', kind: 'project', name: 'K1', parent_id: 'top2', order: 10 }),
+      makeDomain({ id: 'kid2', kind: 'project', name: 'K2', parent_id: 'top2', order: 20 }),
+      makeDomain({ id: 'top3', kind: 'project', name: 'P', parent_id: null, order: 30 }),
+    ];
+    const ids = renderOrder(ds, 'top2').map((d) => d.id);
+    expect(ids[0]).toBe('top2');
+    // scatter + packed — оба содержат корректные элементы
+    expect(ids).toContain('kid1');
+    expect(ids).toContain('kid2');
+    expect(ids).toContain('top1');
+    expect(ids).toContain('top3');
+    // top2 НЕ должен повторяться в packed (он сам — topAncestor)
+    expect(ids.filter((id) => id === 'top2').length).toBe(1);
+  });
+
+  it('focused-grandchild: order excludes parent-chain (parent and topAncestor not in packed/scatter)', () => {
+    const ds: Domain[] = [
+      makeDomain({ id: 'razrabotka', kind: 'group', name: 'R', parent_id: null, order: 10 }),
+      makeDomain({ id: 'aia', kind: 'group', name: 'AIA', parent_id: 'razrabotka', order: 10 }),
+      makeDomain({ id: 'cowork', kind: 'project', name: 'C', parent_id: 'aia', order: 10 }),
+      makeDomain({ id: 'search', kind: 'project', name: 'S', parent_id: 'aia', order: 20 }),
+      makeDomain({ id: 'infopole', kind: 'sketch', name: 'I', parent_id: null, order: 30 }),
+    ];
+    const ids = renderOrder(ds, 'cowork').map((d) => d.id);
+    expect(ids[0]).toBe('cowork');
+    expect(ids).toContain('search'); // sibling under aia (scatter)
+    expect(ids).toContain('infopole'); // packed top-level
+    expect(ids).not.toContain('razrabotka'); // top-ancestor of focused
+    expect(ids).not.toContain('aia'); // parent (ctx, не сам в плитках)
   });
 });
 

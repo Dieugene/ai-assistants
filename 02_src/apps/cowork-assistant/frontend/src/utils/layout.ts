@@ -102,15 +102,88 @@ export function scopeChipFor(d: Domain): string {
     : d.id;
 }
 
+/**
+ * Walk parent_id up until we find a top-level domain (parent_id null/global-assistant).
+ * Returns `d` itself if already top-level.
+ */
+export function topAncestorOf(domains: Domain[], d: Domain): Domain {
+  let cur: Domain = d;
+  const seen = new Set<string>();
+  while (
+    cur.parent_id != null &&
+    cur.parent_id !== GLOBAL_ASSISTANT_ID &&
+    !seen.has(cur.id)
+  ) {
+    seen.add(cur.id);
+    const parent = domains.find((x) => x.id === cur.parent_id);
+    if (!parent) break;
+    cur = parent;
+  }
+  return cur;
+}
+
+/**
+ * Active context для focus-state.
+ * - focused — сам сфокусированный домен;
+ * - ctx — домен, чьи children «рассыпаются» как scatter siblings:
+ *     если у focused есть дети → ctx = focused;
+ *     иначе → ctx = parent(focused), либо null (focused top-level без детей).
+ * - scatter — children(ctx) минус focused (Domain[]); рендерятся как отдельные плитки.
+ * - topAncestor — самый верхний предок focused (для исключения из packed).
+ * - packed — top-level домены минус topAncestor (или минус ctx если ctx top-level);
+ *   рендерятся как отдельные плитки, со своими детьми ВНУТРИ панели (mini-cards).
+ */
+export interface ActiveContext {
+  focused: Domain;
+  ctx: Domain | null;
+  scatter: Domain[];
+  packed: Domain[];
+  topAncestor: Domain;
+}
+
+export function activeContext(
+  domains: Domain[],
+  focusedId: string | null,
+): ActiveContext | null {
+  if (focusedId === null) return null;
+  const focused = domains.find((d) => d.id === focusedId);
+  if (!focused) return null;
+
+  const focusedKids = childrenOf(domains, focused.id);
+  let ctx: Domain | null;
+  if (focusedKids.length > 0) {
+    ctx = focused;
+  } else if (focused.parent_id && focused.parent_id !== GLOBAL_ASSISTANT_ID) {
+    ctx = domains.find((d) => d.id === focused.parent_id) ?? null;
+  } else {
+    ctx = null;
+  }
+
+  const top = topAncestorOf(domains, focused);
+
+  const scatter = ctx
+    ? childrenOf(domains, ctx.id).filter((c) => c.id !== focused.id)
+    : [];
+
+  const packed = topLevelDomains(domains).filter((d) => d.id !== top.id);
+
+  return { focused, ctx, scatter, packed, topAncestor: top };
+}
+
 export function renderOrder(domains: Domain[], focusedId: string | null): Domain[] {
-  const top = topLevelDomains(domains);
-  if (focusedId === null) return top;
-  const focused = top.find((d) => d.id === focusedId);
-  if (!focused) return top;
-  const others = [...top.filter((d) => d.id !== focusedId)].sort(
-    (a, b) =>
-      KIND_PRIORITY[a.kind] - KIND_PRIORITY[b.kind] ||
-      (a.order ?? 0) - (b.order ?? 0),
-  );
-  return [focused, ...others];
+  if (focusedId === null) return topLevelDomains(domains);
+  const ac = activeContext(domains, focusedId);
+  if (!ac) return topLevelDomains(domains);
+
+  // Стабильная сортировка scatter и packed по (kind priority, order).
+  const sortBy = (a: Domain, b: Domain) =>
+    KIND_PRIORITY[a.kind] - KIND_PRIORITY[b.kind] ||
+    (a.order ?? 0) - (b.order ?? 0) ||
+    a.id.localeCompare(b.id);
+
+  const scatter = [...ac.scatter].sort(sortBy);
+  const packed = [...ac.packed].sort(sortBy);
+  // focused сначала (для FLIP/render-order), потом scatter (дети — ближе по смыслу),
+  // потом packed (далёкие top-level).
+  return [ac.focused, ...scatter, ...packed];
 }
