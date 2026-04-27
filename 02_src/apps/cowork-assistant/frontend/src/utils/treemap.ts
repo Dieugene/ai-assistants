@@ -168,15 +168,15 @@ export function weightFor(d: Domain, view: ViewState, allDomains: Domain[]): num
 
 /**
  * Считаем суммарный вес узла treemap (сосед + его дети, если он группа).
- * Для top-level соседа без детей — это его собственный weightFor;
- * для соседа-группы — сумма weightFor по детям (как делает d3-treemap по leaves).
+ * Принимает getWeight для leaf-доменов — это точка кастомизации, в content-aware
+ * focus режиме scatter и packed соседи получают разные веса.
  */
-function siblingNodeWeight(node: TreeNode, view: ViewState, allDomains: Domain[]): number {
+function siblingNodeWeight(node: TreeNode, getWeight: (d: Domain) => number): number {
   if (!node.domain) return 0;
   if (node.children && node.children.length > 0) {
-    return node.children.reduce((acc, c) => acc + siblingNodeWeight(c, view, allDomains), 0);
+    return node.children.reduce((acc, c) => acc + siblingNodeWeight(c, getWeight), 0);
   }
-  return weightFor(node.domain, view, allDomains);
+  return getWeight(node.domain);
 }
 
 /**
@@ -186,8 +186,7 @@ function siblingNodeWeight(node: TreeNode, view: ViewState, allDomains: Domain[]
  */
 function splitSiblingsByRegionArea(
   siblings: TreeNode[],
-  view: ViewState,
-  allDomains: Domain[],
+  getWeight: (d: Domain) => number,
   rightRegion: Rect,
   bottomRegion: Rect,
 ): { right: TreeNode[]; bottom: TreeNode[] } {
@@ -202,7 +201,7 @@ function splitSiblingsByRegionArea(
 
   // Сортируем по убыванию веса (стабильно для одинаковых весов — by id).
   const weighted = siblings
-    .map((n) => ({ node: n, w: siblingNodeWeight(n, view, allDomains) }))
+    .map((n) => ({ node: n, w: siblingNodeWeight(n, getWeight) }))
     .sort((a, b) => b.w - a.w || a.node.id.localeCompare(b.node.id));
 
   const wTotal = weighted.reduce((acc, x) => acc + x.w, 0);
@@ -257,8 +256,7 @@ function splitSiblingsByRegionArea(
  */
 function packSiblingsIntoRegion(
   nodes: TreeNode[],
-  view: ViewState,
-  allDomains: Domain[],
+  getWeight: (d: Domain) => number,
   region: Rect,
   out: Map<string, Rect>,
 ): void {
@@ -269,7 +267,7 @@ function packSiblingsIntoRegion(
   const root = hierarchy<TreeNode>(subRoot, (n) => n.children).sum((n) => {
     if (n.domain == null) return 0;
     if (n.children && n.children.length > 0) return 0;
-    return weightFor(n.domain, view, allDomains);
+    return getWeight(n.domain);
   });
   root.sort((a, b) => (b.value ?? 0) - (a.value ?? 0));
 
@@ -402,13 +400,23 @@ export function computeTreemap(
         .filter((n): n is TreeNode => n !== null);
 
       if (siblings.length > 0) {
-        const splitSiblings = splitSiblingsByRegionArea(siblings, view, domains, rightRegion, bottomRegion);
+        // L-shape weight policy: и scatter (дети активного контекста), и packed
+        // top-level peers — все «соседи» equal-class в этом режиме, хотим раздавать
+        // им сравнимую площадь. Стандартный focusDistance давал scatter дистанцию 2
+        // (uncle, 0.7) и packed дистанцию 1 (sibling, 1.5) — packed визуально
+        // подавлял scatter (5-6 dev-проектов в ~150px высотой ронялись в compact
+        // mode, без чипов/inputs). Equal weight через siblingOfFocused решает это
+        // без перекоса в обратную сторону.
+        const lshapeWeight = (d: Domain): number =>
+          NATURAL_WEIGHT[d.kind].siblingOfFocused;
+
+        const splitSiblings = splitSiblingsByRegionArea(siblings, lshapeWeight, rightRegion, bottomRegion);
 
         if (splitSiblings.right.length > 0) {
-          packSiblingsIntoRegion(splitSiblings.right, view, domains, rightRegion, out);
+          packSiblingsIntoRegion(splitSiblings.right, lshapeWeight, rightRegion, out);
         }
         if (splitSiblings.bottom.length > 0) {
-          packSiblingsIntoRegion(splitSiblings.bottom, view, domains, bottomRegion, out);
+          packSiblingsIntoRegion(splitSiblings.bottom, lshapeWeight, bottomRegion, out);
         }
       }
       return out;
