@@ -147,6 +147,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
                 box-shadow 240ms var(--ease-standard),
                 opacity 320ms var(--ease-standard),
                 filter 320ms var(--ease-standard);
+    /* Disable size containment во время measuring, иначе `container-type: size`
+       (.tile base) ломает `height: max-content` — браузер игнорирует контент
+       и падает на min-height. После measuring контейнер-кверис снова включаются. */
+    container-type: normal;
   }
   .tile--measuring .tile-inner {
     position: static;
@@ -159,7 +163,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
   .tile--measuring .panel-focused-grid,
   .tile--measuring .panel-focused-grid--group {
     flex: 0 0 auto;
-    grid-template-columns: minmax(360px, max-content) minmax(220px, max-content);
+    /* Не переопределяем grid-template-columns — иначе measuring layout
+       (max-content колонки) расходится с positioned (1fr колонки), и
+       sub-grid/chat в measuring могут вертикально стекаться, давая
+       завышенное измерение, не соответствующее финальному рендеру. */
   }
   .tile--measuring .focused-chat-col,
   .tile--measuring .focused-meta-col {
@@ -169,16 +176,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
   .tile--measuring .focus-chat-scroll {
     flex: 0 0 auto;
     overflow: visible;
-    max-height: 220px;
   }
   .tile--measuring .global-chat-scroll {
     flex: 0 0 auto;
-    max-height: 240px;
     overflow: visible;
   }
   .tile--measuring .sub-grid--expanded {
     flex: 0 0 auto;
-    max-height: 200px;
   }
   /* ===========================================================
      Inc 5 content-aware focus follow-up: после measurement
