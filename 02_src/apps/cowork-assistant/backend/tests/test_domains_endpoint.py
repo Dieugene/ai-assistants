@@ -12,7 +12,9 @@ def test_healthz(client: TestClient, seed_registry):
     assert r.json() == {"status": "ok"}
 
 
-def test_list_domains_top_level_only(client: TestClient, seed_registry, tmp_path: Path):
+def test_list_domains_returns_flat_all_levels(client: TestClient, seed_registry, tmp_path: Path):
+    """API возвращает плоский список ВСЕХ доменов (включая sub-доменов и grand-children).
+    Frontend строит дерево по parent_id."""
     ws = tmp_path / "workspace"
     ws.mkdir(exist_ok=True)
     (ws / "group").mkdir(parents=True)
@@ -31,11 +33,17 @@ def test_list_domains_top_level_only(client: TestClient, seed_registry, tmp_path
 
     r = client.get("/api/domains")
     assert r.status_code == 200
-    ids = [d["id"] for d in r.json()]
-    assert ids == ["global-assistant", "group", "projB"]
+    data = r.json()
+    ids = sorted(d["id"] for d in data)
+    assert ids == ["global-assistant", "group", "projB", "subA"]
+    by_id = {d["id"]: d for d in data}
+    assert by_id["subA"]["parent_id"] == "group"
+    assert by_id["group"]["parent_id"] is None
 
 
-def test_list_domains_populates_children(client: TestClient, seed_registry, tmp_path: Path):
+def test_list_domains_subdomain_carries_parent_id(client: TestClient, seed_registry, tmp_path: Path):
+    """Sub-домен в response имеет правильный parent_id, и появляется как отдельный
+    элемент верхнего уровня списка (не вложенный в children парента)."""
     ws = tmp_path / "workspace"
     ws.mkdir(exist_ok=True)
     (ws / "group").mkdir(parents=True)
@@ -50,9 +58,8 @@ def test_list_domains_populates_children(client: TestClient, seed_registry, tmp_
 
     r = client.get("/api/domains")
     data = r.json()
-    group = next(d for d in data if d["id"] == "group")
-    assert len(group["children"]) == 1
-    assert group["children"][0]["id"] == "subA"
+    sub = next(d for d in data if d["id"] == "subA")
+    assert sub["parent_id"] == "group"
 
 
 def test_empty_registry(client: TestClient, seed_registry):

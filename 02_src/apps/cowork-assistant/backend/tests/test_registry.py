@@ -54,7 +54,9 @@ def test_ordering_respects_order_field(tmp_path: Path):
     assert [d.id for d in result] == ["a", "b", "c"]
 
 
-def test_parent_id_builds_children(tmp_path: Path):
+def test_parent_id_returned_flat(tmp_path: Path):
+    """list_domains returns FLAT list — все домены отдельно, parent_id связывает.
+    Frontend сам строит tree по parent_id (произвольная глубина)."""
     ws = tmp_path / "workspace"
     (ws / "group").mkdir(parents=True)
     (ws / "group" / "sub1").mkdir(parents=True)
@@ -75,11 +77,10 @@ def test_parent_id_builds_children(tmp_path: Path):
         paths=[FolderChip(label=str(ws / "group" / "sub1"), path=str(ws / "group" / "sub1"), kind="code")],
     )
     result = list_domains(tmp_path / "appdata", [str(ws)])
-    top = [d for d in result if d.parent_id is None]
-    assert len(top) == 1
-    assert top[0].id == "group"
-    assert len(top[0].children) == 1
-    assert top[0].children[0].id == "sub1"
+    assert len(result) == 2
+    by_id = {d.id: d for d in result}
+    assert by_id["group"].parent_id is None
+    assert by_id["sub1"].parent_id == "group"
 
 
 def test_missing_workspace_root_tolerated(tmp_path: Path):

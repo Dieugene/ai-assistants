@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from app.services.manifest import Domain, SubDomain, read_manifest
+from app.services.manifest import Domain, read_manifest
 
 logger = logging.getLogger(__name__)
 
@@ -47,35 +47,14 @@ def scan_folder_attached(workspace_roots: list[str]) -> list[Domain]:
     return results
 
 
-def assemble_tree(domains: list[Domain]) -> list[Domain]:
-    """
-    Given flat domains (some with parent_id), return top-level (parent_id is None)
-    with `children` populated as SubDomain objects from their sub-domain manifests.
-    """
-    by_parent: dict[str | None, list[Domain]] = {}
-    for d in domains:
-        by_parent.setdefault(d.parent_id, []).append(d)
-
-    top = sorted(by_parent.get(None, []), key=lambda d: d.order)
-    for parent in top:
-        kids = sorted(by_parent.get(parent.id, []), key=lambda d: d.order)
-        parent.children = [
-            SubDomain(
-                id=c.id,
-                name=c.name,
-                continuity=c.continuity,
-                session=(c.sessions[0] if c.sessions else None),
-                branch=None,
-                paths=c.paths,
-                github=c.github,
-            )
-            for c in kids
-        ]
-    return top
-
-
 def list_domains(app_data_dir: Path, workspace_roots: list[str]) -> list[Domain]:
-    """Public entrypoint: scan both sources, dedupe by id, build tree."""
+    """Public entrypoint: scan both sources, dedupe by id, return FLAT list of all domains.
+
+    Каждый домен (top-level и любой ребёнок/grandchild) выдаётся отдельным элементом
+    с заполненным `parent_id`. Frontend строит дерево произвольной глубины через
+    `parent_id`-связи. Поле `children` в response не заполняется — оно унаследовано
+    от старой 2-уровневой модели и больше не репрезентативно (depth ≥ 3 fixtures).
+    """
     flat = scan_config_only(app_data_dir) + scan_folder_attached(workspace_roots)
     seen: dict[str, Domain] = {}
     for d in flat:
@@ -83,4 +62,6 @@ def list_domains(app_data_dir: Path, workspace_roots: list[str]) -> list[Domain]
             seen[d.id] = d
         else:
             logger.warning("duplicate domain id %s — keeping first", d.id)
-    return assemble_tree(list(seen.values()))
+    # Стабильный порядок: by `order` поле, потом по id для tie-break.
+    result = sorted(seen.values(), key=lambda d: (d.order, d.id))
+    return result
