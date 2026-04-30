@@ -61,5 +61,6 @@ app.include_router(export_router.router)
 
 
 @app.get("/health", tags=["health"])
+@app.get("/api/health", tags=["health"])
 async def health() -> dict[str, bool]:
     return {"ok": True}
